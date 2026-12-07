@@ -3063,7 +3063,7 @@ function mfFromLink(h){
   history.replaceState(null, '', location.pathname + location.search);
   if (MF.cleanCode(m[1]) === mfCode()) { toast('Already connected to MatFuel.'); return; }
   if (!MF.validCode(m[1])) { toast('That MatFuel link doesn’t look right. Try Connect in MatFuel again.'); return; }
-  if (confirm('Connect to MatFuel? Foods, water and morning weigh-ins you log here (the last 7 days) will be sent to MatFuel’s team server so they show up in MatFuel. You can turn it off in Me → App settings.')) mfConnect(m[1]);
+  if (confirm('Connect to MatFuel? Foods, water and morning weigh-ins you log here (the last 7 days) will be sent to MatFuel’s team server so they show up in MatFuel. You can turn it off in Me → MatFuel.')) mfConnect(m[1]);
 }
 const shortDate = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'}); };
 function renderGemStatus(kcal){
@@ -3379,7 +3379,8 @@ function renderMeHome(){
     <div class="sec"><h2 class="h">App</h2>
       ${MROW('me-page', 'Food recognition', ai, 'data-bpage="settings"')}
       ${MROW('me-page', 'Light or dark', th, 'data-bpage="settings" data-scroll="theme-lbl"')}
-      ${MROW('me-page', 'Back up &amp; restore', 'Your log stays on this phone', 'data-bpage="settings" data-scroll="backup-sec"')}</div>`;
+      ${MROW('me-page', 'Back up &amp; restore', 'Your log stays on this phone', 'data-bpage="settings" data-scroll="backup-sec"')}
+      ${MF.matfuelOffered() ? MROW('me-page', 'MatFuel', mfCode() ? (settings().matfuel.err ? 'Connected, but the last send didn’t go through' : 'Connected: what you log here shows up in MatFuel') : 'Log once: send what you log here to MatFuel', 'data-bpage="settings" data-scroll="mf-sec"') : ''}</div>`;
 }
 
 /* ---------- first run: one question ---------- */
