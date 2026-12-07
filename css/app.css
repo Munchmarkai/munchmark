@@ -18,12 +18,12 @@
 }
 /* dark: follows the phone unless Settings says otherwise (data-theme on <html>) */
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#061200; --surface:#181D1A; --surface-2:#232B26; --ink:#EEF3EE; --muted:#9BA89F; --line:#2E3832; --stroke:#EEF3EE;
+  --bg:#020301; --surface:#181D1A; --surface-2:#232B26; --ink:#EEF3EE; --muted:#9BA89F; --line:#2E3832; --stroke:#EEF3EE;
   --accent:#5DBE84; --accent-ink:#0B1A11; --brand:#1F5C3B; --brand-ink:#F2F7F2; --protein:#FF8F8F; --carbs:#FFD23F; --fat:#74C7F7; --warn:#FF9466; --good:#5DBE84;
   --label-bg:#F4F4EF; --label-ink:#111111; --shadow:3px 4px 0 #000; --paper:#F6F0DF; --fridge:#2A3530; --tub:#FFFFFF; color-scheme:dark;
 }}
 :root[data-theme="dark"]{
-  --bg:#061200; --surface:#181D1A; --surface-2:#232B26; --ink:#EEF3EE; --muted:#9BA89F; --line:#2E3832; --stroke:#EEF3EE;
+  --bg:#020301; --surface:#181D1A; --surface-2:#232B26; --ink:#EEF3EE; --muted:#9BA89F; --line:#2E3832; --stroke:#EEF3EE;
   --accent:#5DBE84; --accent-ink:#0B1A11; --brand:#1F5C3B; --brand-ink:#F2F7F2; --protein:#FF8F8F; --carbs:#FFD23F; --fat:#74C7F7; --warn:#FF9466; --good:#5DBE84;
   --label-bg:#F4F4EF; --label-ink:#111111; --shadow:3px 4px 0 #000; --paper:#F6F0DF; --fridge:#2A3530; --tub:#FFFFFF; color-scheme:dark;
 }

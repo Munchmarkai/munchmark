@@ -3058,7 +3058,7 @@ function applyTheme(pick){
   if (t === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t);
   try { if (t === 'auto') localStorage.removeItem('munchmark.theme'); else localStorage.setItem('munchmark.theme', t); } catch {}
   const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  $('#theme-color')?.setAttribute('content', dark ? '#061200' : '#FFFFFF');
+  $('#theme-color')?.setAttribute('content', dark ? '#020301' : '#FFFFFF');
   $$('[data-theme-pick]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themePick === t)));
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyTheme(settings().theme));
