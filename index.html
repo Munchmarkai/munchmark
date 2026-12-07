@@ -43,49 +43,46 @@
     <span class="top-right">
       <button type="button" class="btn ghost sm" id="install-btn" hidden>Install app</button>
       <span class="offline-pill" id="offline-pill" hidden>Offline</span>
-      <button type="button" class="iconbtn" id="body-btn" data-action="tab" data-tab="body" aria-label="Body, stats and settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6"/></svg></button>
     </span>
   </header>
 
-  <!-- TODAY -->
-  <section class="view" id="view-today" aria-label="Daily log">
+  <!-- TODAY: one day, food and water on their own tabs, then the day as a timeline -->
+  <section class="view" id="view-today" aria-label="Today">
     <div id="wrap-banner"></div>
-    <div class="daynav">
-      <button type="button" class="iconbtn" data-action="page-prev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
-      <button type="button" class="daynav-label" data-action="cal-open" aria-label="Pick a day from the calendar"><b><span id="day-title">Today</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></b><span id="day-sub"></span></button>
-      <button type="button" class="iconbtn" data-action="page-next" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
+    <div class="today-head">
+      <button type="button" class="today-title" data-action="cal-open" aria-label="Pick a day from the calendar"><b id="day-title">Today</b><span id="day-sub"></span></button>
+      <button type="button" class="iconbtn" data-action="cal-open" aria-label="Calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button>
     </div>
-    <div class="pager" role="group" aria-label="Pages">
-      <button type="button" data-action="page" data-page="food">Food</button>
-      <button type="button" data-action="page" data-page="water">Water</button>
-      <button type="button" data-action="page" data-page="weight">Water weight</button>
+    <div class="strip" id="strip" role="group" aria-label="Last 7 days"></div>
+    <div id="first-card" hidden></div>
+    <div class="hero">
+      <div class="pager" role="tablist" aria-label="Food or water">
+        <button type="button" role="tab" data-action="page" data-page="food">Food</button>
+        <button type="button" role="tab" data-action="page" data-page="water">Water</button>
+        <button type="button" role="tab" data-action="page" data-page="weight" id="pg-weight" hidden>Water weight</button>
+      </div>
+      <div class="view" data-pg="food">
+        <div class="tum-sum">
+          <p class="kcal-line"><b class="kcal-big tnum" id="kcal-left">2,200</b><span class="kcal-lbl" id="kcal-left-lbl">kcal left</span></p>
+          <div id="tummy"></div>
+          <div class="sum-foot tnum"><span>Eaten <b id="kcal-eaten">0</b></span><span>Goal <b id="kcal-goal">2,200</b> kcal <button type="button" class="linkbtn" id="goal-set" data-action="me-page" data-bpage="stats">Personalize</button></span></div>
+        </div>
+        <div class="mlegend" id="mlegend"></div>
+      </div>
+      <div class="card sec" id="water-card" data-pg="water" hidden></div>
+      <div class="card sec" id="ww-card" data-pg="weight" hidden></div>
     </div>
-    <div class="view" data-pg="food">
-    <div class="tum-sum">
-      <p class="kcal-line"><b class="kcal-big tnum" id="kcal-left">2,200</b><span class="kcal-lbl" id="kcal-left-lbl">kcal left</span></p>
-      <div id="tummy"></div>
-      <p class="tap-hint">Tap a color to see what filled it.</p>
-      <div class="sum-foot tnum"><span>Eaten <b id="kcal-eaten">0</b></span><span>Goal <b id="kcal-goal">2,200</b> kcal <button type="button" class="linkbtn" id="goal-set" data-action="tab" data-tab="body">Personalize</button></span></div>
-    </div>
+    <div id="sport-card" hidden></div>
+    <div id="next-note"></div>
     <div class="sec">
-      <div class="sec-head"><h2 class="h">Key nutrients</h2><span class="sub">tap one to see its foods</span></div>
-      <div class="keyn" id="keyn"></div>
-      <details class="alln">
-        <summary>All vitamins &amp; minerals <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></summary>
-        <ul class="nlist" id="nlist"></ul>
-      </details>
-    </div>
-    <div class="sec">
-      <div class="sec-head"><h2 class="h">Last 7 days</h2><span class="sub" id="week-avg"></span></div>
-      <div class="week" id="week"></div>
-    </div>
-    <div class="sec">
-      <div class="sec-head"><h2 class="h">Meals</h2><button type="button" class="btn ghost sm" data-action="tab" data-tab="scan">+ Add food</button></div>
+      <div class="sec-head"><h2 class="h">Your day</h2><span class="sub tnum" id="day-count"></span></div>
       <div id="meals"></div>
     </div>
+    <div id="today-opt" class="view"></div>
+    <div class="foot-links">
+      <button type="button" class="flink" data-action="macro" data-macro="protein"><span>Vitamins, minerals &amp; what filled each color</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button type="button" class="flink" data-action="tab" data-tab="week"><span>This week so far</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     </div>
-    <div class="card sec" id="water-card" data-pg="water" hidden></div>
-    <div class="card sec" id="ww-card" data-pg="weight" hidden></div>
   </section>
 
   <!-- CALENDAR -->
@@ -96,6 +93,7 @@
 
   <!-- ADD FOOD -->
   <section class="view" id="view-scan" aria-label="Add food" hidden>
+    <div class="subhead"><button type="button" class="backbtn" data-action="scan-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Back</button><span class="sub" id="scan-for"></span></div>
     <div class="seg modes" role="tablist" aria-label="How to add food">
       <button type="button" role="tab" data-action="mode" data-mode="photo">Photo</button>
       <button type="button" role="tab" data-action="mode" data-mode="barcode">Barcode</button>
@@ -190,19 +188,27 @@
     </div>
   </section>
 
-  <!-- WEEK -->
-  <section class="view" id="view-week" aria-label="Weekly recap" hidden>
+  <!-- HISTORY: charts by week or month, then the week's recap -->
+  <section class="view" id="view-week" aria-label="History" hidden>
+    <div class="page-head"><h1 class="ph">History</h1>
+      <div class="seg mini" role="group" aria-label="Range"><button type="button" data-action="hist-range" data-r="week">Week</button><button type="button" data-action="hist-range" data-r="month">Month</button></div></div>
     <div class="daynav">
-      <button type="button" class="iconbtn" data-action="wk-prev" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
-      <div class="daynav-label"><b id="wk-title">This week</b><span id="wk-sub"></span></div>
-      <button type="button" class="iconbtn" id="wk-next" data-action="wk-next" aria-label="Next week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button type="button" class="iconbtn" data-action="hist-prev" aria-label="Earlier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <div class="daynav-label"><b id="hist-title">This week</b><span id="hist-sub"></span></div>
+      <button type="button" class="iconbtn" id="hist-next" data-action="hist-next" aria-label="Later"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+    <div class="chips" id="hist-filters" role="group" aria-label="Show"></div>
+    <div id="hist-charts" class="view"></div>
+    <div id="hist-recap" class="sec">
+      <div class="sec-head"><h2 class="h" id="recap-h">Your week</h2></div>
+      <div id="wk-body" class="view"></div>
     </div>
     <div id="wk-list" class="sec"></div>
-    <div id="wk-body" class="view"></div>
   </section>
 
   <!-- MEALS -->
   <section class="view" id="view-meals" aria-label="Saved meals" hidden>
+    <div class="subhead"><button type="button" class="backbtn" data-action="tab" data-tab="kitchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Kitchen</button></div>
     <div class="seg modes" role="tablist" aria-label="Meals">
       <button type="button" role="tab" data-action="tab" data-tab="meals" aria-selected="true">My meals</button>
       <button type="button" role="tab" data-action="tab" data-tab="eatout" aria-selected="false">Eat out</button>
@@ -212,14 +218,22 @@
     <div id="meals-body" class="view"></div>
   </section>
 
+  <!-- KITCHEN: what you keep and cook, and where to eat out -->
+  <section class="view" id="view-kitchen" aria-label="Kitchen" hidden>
+    <div class="page-head"><h1 class="ph">Kitchen</h1></div>
+    <div id="kitchen-body" class="view"></div>
+  </section>
+
   <!-- SPORTS -->
-  <section class="view" id="view-sports" aria-label="Sports" hidden>
+  <section class="view" id="view-sports" aria-label="Training" hidden>
+    <div class="subhead"><button type="button" class="backbtn" data-action="sp-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg><span id="sp-back-lbl">Today</span></button></div>
     <div id="sports-body" class="view"></div>
     <input type="file" id="in-health" accept=".zip,.csv,.json,application/zip,text/csv,application/json" multiple class="vh" tabindex="-1">
   </section>
 
   <!-- PANTRY -->
   <section class="view" id="view-pantry" aria-label="Pantry and meal ideas" hidden>
+    <div class="subhead"><button type="button" class="backbtn" data-action="tab" data-tab="kitchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Kitchen</button></div>
     <div class="seg modes" role="tablist" aria-label="Meals">
       <button type="button" role="tab" data-action="tab" data-tab="meals" aria-selected="false">My meals</button>
       <button type="button" role="tab" data-action="tab" data-tab="eatout" aria-selected="false">Eat out</button>
@@ -264,7 +278,7 @@
       <div class="sec-head"><h2 class="h">Meal ideas</h2><span class="sub" id="pan-goal-line"></span></div>
       <details class="help" id="pan-goals"><summary>Goals and how you eat</summary>
       <div class="sec">
-      <button type="button" class="linkbtn" data-action="pan-usebody" style="align-self:flex-start;padding:0">Use my Body targets</button>
+      <button type="button" class="linkbtn" data-action="pan-usebody" style="align-self:flex-start;padding:0">Use my targets from Me</button>
       <div class="goalgrid">
         <div class="field"><label for="g-kcal">Calories</label><input type="number" id="g-kcal" inputmode="numeric"></div>
         <div class="field"><label for="g-p">Protein g</label><input type="number" id="g-p" inputmode="numeric"></div>
@@ -289,18 +303,10 @@
   </section>
 
   <!-- BODY -->
-  <section class="view" id="view-body" aria-label="Profile" hidden>
-    <div class="daynav">
-      <button type="button" class="iconbtn" data-action="bpage-prev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
-      <div class="daynav-label"><b id="bpage-title">Stats</b><span id="bpage-sub"></span></div>
-      <button type="button" class="iconbtn" data-action="bpage-next" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
-    </div>
-    <div class="pager" role="group" aria-label="Profile pages">
-      <button type="button" data-action="bpage" data-bpage="stats">Stats</button>
-      <button type="button" data-action="bpage" data-bpage="body">Body</button>
-      <button type="button" data-action="bpage" data-bpage="settings">Settings</button>
-    </div>
-    <div class="view" data-bpg="stats">
+  <section class="view" id="view-body" aria-label="Me" hidden>
+    <div class="page-head"><button type="button" class="backbtn" id="me-back" data-action="me-page" data-bpage="home" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Me</button><h1 class="ph" id="bpage-title">Me</h1></div>
+    <div class="view" data-bpg="home" id="me-home"></div>
+    <div class="view" data-bpg="stats" hidden>
     <div class="sec">
       <h2 class="h">Your stats</h2>
       <div class="field">
@@ -361,7 +367,8 @@
     <div class="view" data-bpg="body" hidden>
     <div id="body-hero"></div>
     <div class="sec">
-      <h2 class="h">Body fat photo check</h2>
+      <h2 class="h">Body-fat estimate</h2>
+      <p class="fine">Optional. A photo check, tape measurements and BMI blend into one estimate.</p>
       <div class="frame tall" id="bfframe">
         <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
         <img id="bfframe-img" alt="Your body photo" hidden>
@@ -384,9 +391,9 @@
       <h2 class="h">Check-ins</h2>
       <div class="tblwrap"><table class="hist tnum" id="hist"></table></div>
     </div>
-    <div class="sec">
-      <h2 class="h">Water weight estimate</h2>
-      <p class="fine">These make the water-weight estimate on Today more accurate. They stay on this phone.</p>
+    <div class="sec" id="ww-factors">
+      <h2 class="h">Water-weight factors</h2>
+      <p class="fine">These make the water-weight estimate more accurate (the note on your morning weigh-in, and the Water weight tab if you turned it on). They stay on this phone.</p>
       <label class="switch" for="set-creatine"><span><b>I take creatine</b><small>Creatine stores extra water in muscle, usually 1–3 lb while you take it.</small></span><input type="checkbox" id="set-creatine" role="switch"></label>
       <div id="cycle-fields" class="sec" hidden>
         <p class="fine">Optional: many people hold 1–3 lb more water in the days before a period. Add your last start date to account for it.</p>
@@ -399,7 +406,6 @@
     </div>
     <div class="view" data-bpg="settings" hidden>
     <div class="sec">
-      <h2 class="h">Settings</h2>
       <div class="field" id="ai-field"><span class="lbl">Food recognition <span class="hint">photos, menus and foods the app can’t find</span></span>
         <div class="ai-opts" role="radiogroup" aria-label="Food recognition">
           <label class="ai-opt pick" for="ai-device"><input type="radio" name="ai-mode" value="device" id="ai-device"><span><b>On-device</b> <span class="tag">Free</span><small>The downloadable recognizer, label reader and food database, all on this phone. Private and works offline, but rougher on brands, restaurant food and portions.</small></span></label>
@@ -429,7 +435,7 @@
         </div></div>
       <label class="switch" for="set-wrapped"><span><b>Story-style weekly recap</b><small>Your week as full-screen stories. Off shows the same recap as a simple report.</small></span><input type="checkbox" id="set-wrapped" role="switch"></label>
     </div>
-    <div class="sec">
+    <div class="sec" id="backup-sec">
       <h2 class="h">Backup &amp; about</h2>
       <p class="fine">Everything you log stays on this phone. Export a backup now and then so you can restore it on a new phone or after clearing Chrome's data.</p>
       <div class="row2">
@@ -443,17 +449,24 @@
     </div>
     </div>
   </section>
+  <!-- FIRST RUN: one question -->
+  <section class="view welcome" id="view-welcome" aria-label="Welcome" hidden></section>
 </div>
 
 <input type="file" id="in-anycam" accept="image/*" capture="environment" class="vh" tabindex="-1" aria-hidden="true">
 <input type="file" id="in-anygal" accept="image/*" class="vh" tabindex="-1" aria-hidden="true">
+<div class="sheet-wrap" id="log-sheet" hidden>
+  <div class="scrim" data-action="log-close"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="log-title"><span class="grab" aria-hidden="true"></span><div id="log-body"></div></div>
+</div>
+<div class="log-tip" id="log-tip" hidden><b>Everything starts here.</b> Food, water, a weigh-in or practice.</div>
 <nav class="tabs" aria-label="Sections">
   <div class="tabs-in">
     <button type="button" class="tab" data-action="tab" data-tab="today" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5"/><path d="M8.5 12.5h7M8.5 9h4M8.5 16h5.5"/></svg>Today</button>
-    <button type="button" class="tab" data-action="tab" data-tab="week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 20V12M10 20V6M15 20v-9M20 20V9"/></svg>Week</button>
-    <button type="button" class="tab-scan" data-action="tab" data-tab="scan" aria-label="Add food"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3.2"/></svg></button>
-    <button type="button" class="tab" data-action="tab" data-tab="meals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0z"/><path d="M8 7.5c0-1.2 1-1.6 1-2.8M12 7.5c0-1.2 1-1.6 1-2.8M16 7.5c0-1.2 1-1.6 1-2.8"/></svg>Meals</button>
-    <button type="button" class="tab" data-action="tab" data-tab="sports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4.5v1a3 3 0 0 0 3 3M17 6h2.5v1a3 3 0 0 1-3 3M12 13v3.5M8.5 20h7M9.5 20l.5-3.5h4l.5 3.5"/></svg>Sports</button>
+    <button type="button" class="tab" data-action="tab" data-tab="week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 20V12M10 20V6M15 20v-9M20 20V9"/></svg>History</button>
+    <button type="button" class="tab-scan" id="tab-log" data-action="log-open" aria-label="Log food, water or a weigh-in" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button type="button" class="tab" data-action="tab" data-tab="kitchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0z"/><path d="M8 7.5c0-1.2 1-1.6 1-2.8M12 7.5c0-1.2 1-1.6 1-2.8M16 7.5c0-1.2 1-1.6 1-2.8"/></svg>Kitchen</button>
+    <button type="button" class="tab" data-action="tab" data-tab="body"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6"/></svg>Me</button>
   </div>
 </nav>
 <div class="toast" id="toast" role="status" hidden></div>
