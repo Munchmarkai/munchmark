@@ -13,3 +13,7 @@ export const PLUS_PRICE = '$1.99 a month or $12 a year';
 
 // Gemini requests one Plus member may send per day (fair use). Keep it the same as DAILY_LIMIT on the server.
 export const PLUS_DAILY_LIMIT = 15;
+
+// MatFuel (the wrestling meal-plan app): its team server, which takes what's logged here and hands it to MatFuel
+// when someone connects the two (MatFuel → Me → Munchmark). Leave it empty to hide the option.
+export const MATFUEL_SERVER = 'https://matfuel-ai.athanbriggs.workers.dev';
