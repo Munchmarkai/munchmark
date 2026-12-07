@@ -174,7 +174,7 @@ export function macroPageHTML({macro, nutrient, t, g, rows, dayLabel}){
           <span class="mp-name"><b>${esc(r.name)}</b><small>${esc(r.sub || '')}</small></span>
           <span class="mp-amt tnum"><b>+${fmt(r.grams)} ${esc(n.unit)}</b><small>${Math.round(r.grams / (total || 1) * 100)}%</small></span>
           <span class="mp-bar"><i style="width:${Math.max(3, r.grams / top * 100)}%"></i></span>
-        </button></li>`).join('')}</ul>` : `<div class="empty"><b>No ${esc(n.label.toLowerCase())} yet</b><p>${rows.length ? `Nothing logged ${esc(dayLabel.toLowerCase())} had any.` : 'Log a meal and it shows up here, food by food.'}</p><button type="button" class="btn primary" data-action="tab" data-tab="scan">Add food</button></div>`}
+        </button></li>`).join('')}</ul>` : `<div class="empty"><b>No ${esc(n.label.toLowerCase())} yet</b><p>${rows.length ? `Nothing logged ${esc(dayLabel.toLowerCase())} had any.` : 'Log a meal and it shows up here, food by food.'}</p><button type="button" class="btn primary" data-action="log-open">Log food</button></div>`}
       ${list.length && none ? `<p class="fine">${none} other food${none === 1 ? '' : 's'} added next to none.</p>` : ''}
     </div>
   </div>`;
