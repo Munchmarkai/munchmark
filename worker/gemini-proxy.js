@@ -1,6 +1,7 @@
 // Munchmark Plus server, for Cloudflare Workers (the free Workers plan is plenty).
 // It keeps the Gemini key secret, checks each phone's Plus license or free code, and passes the request to Google.
-// Free users never reach it: they use the on-device recognizer.
+// It also runs USDA FoodData Central food searches for everyone, free plan included, with a key kept here
+// (/usda/search). Free users reach it only for those searches: photos stay on the on-device recognizer.
 //
 // In Cloudflare: Workers & Pages → your worker → Settings → Variables and Secrets:
 //   GEMINI_KEY       Secret  Gemini key from aistudio.google.com/apikey, on a project with billing ON   (required)
@@ -13,6 +14,9 @@
 //   FREE_TIER        Text    leave unset while GEMINI_KEY is on Google's free tier (blocks the EU, UK and Switzerland,
 //                            as Google requires); set to no once billing is on
 //   FREE_CODES       Secret  optional: extra codes that always work, comma-separated (the codes page is easier)
+//   FDC_KEY          Secret  a free api.data.gov key from fdc.nal.usda.gov/api-key-signup, for everyone's USDA searches.
+//                            Without it the app falls back to USDA's shared DEMO_KEY (about 30 searches an hour).
+//   USDA_HOURLY_LIMIT Text   USDA searches per hour from one internet connection, default 120 (cached answers don't count)
 // And under Settings → Bindings → Add → KV namespace: variable name CODES, pointing at a namespace you create in
 // Storage & Databases → KV (for example "munchmark-codes"). The codes page keeps its codes there.
 //
@@ -22,7 +26,7 @@
 // Before the first sale: turn billing on for the Google project, add a budget alert, and set FREE_TIER to no.
 // Plus promises the paid tier, where Google doesn't use requests to improve its products.
 
-const VERSION = 'v12.2';   // shown at the server's address, so you can tell which code Cloudflare is running
+const VERSION = 'v13';   // shown at the server's address, so you can tell which code Cloudflare is running
 const DEFAULT_ORIGINS = 'https://munchmarkai.app, https://www.munchmarkai.app';
 const MODELS = new Set(['gemini-2.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest']);
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -40,6 +44,41 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i; 
 const CODE_RE = /^[A-Z0-9][A-Z0-9-]{3,39}$/;
 
 function count(k){ const n = (hits.get(k) || 0) + 1; hits.set(k, n); if (hits.size > 20000) hits.clear(); return n; }
+
+/* ---------- USDA FoodData Central search, for every app user ---------- */
+// The key stays here, and answers are kept in Cloudflare's cache for a week, so a popular search reaches USDA once.
+const FDC_SEARCH = 'https://api.nal.usda.gov/fdc/v1/foods/search';
+const FDC_TYPES = 'Branded,Survey (FNDDS)';
+// only the nutrients the app reads (calories, macros, minerals, vitamins, water, kJ, folate, vitamin D in IU)
+const FDC_NUTRIENTS = new Set(['208','203','205','204','291','269','606','601','307','306','301','303','304','309','320','401','328','418','435','255','268','417','324']);
+export function fdcTrim(j){
+  return {foods:((j && j.foods) || []).slice(0, 25).map(f => ({fdcId:f.fdcId, description:f.description, dataType:f.dataType, brandName:f.brandName, brandOwner:f.brandOwner,
+    gtinUpc:f.gtinUpc, servingSize:f.servingSize, servingSizeUnit:f.servingSizeUnit, householdServingFullText:f.householdServingFullText,
+    foodNutrients:(f.foodNutrients || []).filter(n => FDC_NUTRIENTS.has(String(n.nutrientNumber))).map(n => ({nutrientNumber:String(n.nutrientNumber), value:n.value}))}))};
+}
+async function usda(req, env, ctx, ip, cors, fetcher){
+  const out = (code, body, extra) => new Response(JSON.stringify(body), {status:code, headers:{...cors, 'Content-Type':'application/json', 'Cache-Control':'no-store', ...(extra || {})}});
+  const url = new URL(req.url);
+  const q = String(url.searchParams.get('q') || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (q.length < 2) return out(400, {error:'empty'});
+  if (!env.FDC_KEY) return out(501, {error:'nokey'});   // the app then uses USDA's shared DEMO_KEY itself
+  const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+  const ck = new Request(`${url.origin}/usda/search?v=1&q=${encodeURIComponent(q)}`);
+  if (cache) { try { const hit = await cache.match(ck); if (hit) return out(200, await hit.json(), {'Cache-Control':'private, max-age=3600', 'X-Cache':'hit'}); } catch {} }
+  if (count(`usda:${ip}:${Math.floor(Date.now() / 3600e3)}`) > (Number(env.USDA_HOURLY_LIMIT) || 120)) return out(429, {error:'rate'});
+  let r;
+  try {
+    r = await fetcher(`${FDC_SEARCH}?query=${encodeURIComponent(q)}&dataType=${encodeURIComponent(FDC_TYPES)}&pageSize=20`,
+      {headers:{'Accept':'application/json', 'X-Api-Key':env.FDC_KEY}});
+  } catch { return out(502, {error:'down'}); }
+  if (r.status === 429) return out(429, {error:'rate'});
+  if (r.status === 401 || r.status === 403) return out(501, {error:'badkey'});   // key wrong or switched off: same fallback as no key
+  if (!r.ok) return out(502, {error:'down'});
+  let body;
+  try { body = fdcTrim(await r.json()); } catch { return out(502, {error:'down'}); }
+  if (cache) { const p = cache.put(ck, new Response(JSON.stringify(body), {headers:{'Content-Type':'application/json', 'Cache-Control':'public, max-age=604800'}})).catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(p); }
+  return out(200, body, {'Cache-Control':'private, max-age=3600'});
+}
 
 // a free code from the codes page (KV) or FREE_CODES: {meta:{name, on, created, last}} or null
 async function codeRecord(code, env){
@@ -160,7 +199,7 @@ export default {
     const page = path.replace(/\/+$/, '').toLowerCase() || '/';
     // a browser opening the server: the bare address goes to the codes page, anything else says what this is
     if (req.method === 'GET' && page === '/') return Response.redirect(url.origin + '/admin', 302);
-    if (req.method === 'GET' && page !== '/admin') return new Response(`Munchmark Plus server, version ${VERSION}. Your free-codes page is ${url.origin}/admin\n`,
+    if (req.method === 'GET' && page !== '/admin' && page !== '/usda/search') return new Response(`Munchmark Plus server, version ${VERSION}. Your free-codes page is ${url.origin}/admin\n`,
       {status:404, headers:{'Content-Type':'text/plain; charset=utf-8', 'Cache-Control':'no-store'}});
     if (page === '/admin' && req.method === 'GET') return new Response(ADMIN_HTML.replace('VERSION_TAG', VERSION), {headers:{'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store',
       'X-Frame-Options':'DENY', 'Referrer-Policy':'no-referrer', 'X-Robots-Tag':'noindex',
@@ -170,13 +209,15 @@ export default {
     const origin = (req.headers.get('Origin') || '').replace(/\/+$/, '');
     const allowed = list(env.ALLOWED_ORIGINS || DEFAULT_ORIGINS).map(s => s.replace(/\/+$/, ''));
     const ok = allowed.includes(origin);
-    const cors = {'Access-Control-Allow-Origin': ok ? origin : (allowed[0] || 'null'), 'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    const cors = {'Access-Control-Allow-Origin': ok ? origin : (allowed[0] || 'null'), 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, X-Munchmark-License', 'Access-Control-Max-Age': '86400', 'Vary': 'Origin'};
     const json = (code, body) => new Response(JSON.stringify(body), {status: code, headers: {...cors, 'Content-Type': 'application/json'}});
     const fail = (code, kind, message) => json(code, {error: {code, status: 'MACROLENS', macrolens: kind, message}});
 
     if (req.method === 'OPTIONS') return new Response(null, {status: ok ? 204 : 403, headers: cors});
     if (!ok) return fail(403, 'key', 'This server only answers the Munchmark app.');
+    // USDA food search: free and Plus alike, no license needed, and it doesn't count toward Gemini's hourly limit
+    if (page === '/usda/search' && req.method === 'GET') return usda(req, env, ctx, ip, cors, fetcher);
     if (req.method !== 'POST') return fail(404, 'model', 'Not found.');
 
     if (count(`ip:${ip}:${Math.floor(Date.now() / 3600e3)}`) > (Number(env.HOURLY_LIMIT) || 40))

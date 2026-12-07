@@ -18,12 +18,12 @@
 }
 /* dark: follows the phone unless Settings says otherwise (data-theme on <html>) */
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#101412; --surface:#181D1A; --surface-2:#232B26; --ink:#EEF3EE; --muted:#9BA89F; --line:#2E3832; --stroke:#EEF3EE;
+  --bg:#061200; --surface:#181D1A; --surface-2:#232B26; --ink:#EEF3EE; --muted:#9BA89F; --line:#2E3832; --stroke:#EEF3EE;
   --accent:#5DBE84; --accent-ink:#0B1A11; --brand:#1F5C3B; --brand-ink:#F2F7F2; --protein:#FF8F8F; --carbs:#FFD23F; --fat:#74C7F7; --warn:#FF9466; --good:#5DBE84;
   --label-bg:#F4F4EF; --label-ink:#111111; --shadow:3px 4px 0 #000; --paper:#F6F0DF; --fridge:#2A3530; --tub:#FFFFFF; color-scheme:dark;
 }}
 :root[data-theme="dark"]{
-  --bg:#101412; --surface:#181D1A; --surface-2:#232B26; --ink:#EEF3EE; --muted:#9BA89F; --line:#2E3832; --stroke:#EEF3EE;
+  --bg:#061200; --surface:#181D1A; --surface-2:#232B26; --ink:#EEF3EE; --muted:#9BA89F; --line:#2E3832; --stroke:#EEF3EE;
   --accent:#5DBE84; --accent-ink:#0B1A11; --brand:#1F5C3B; --brand-ink:#F2F7F2; --protein:#FF8F8F; --carbs:#FFD23F; --fat:#74C7F7; --warn:#FF9466; --good:#5DBE84;
   --label-bg:#F4F4EF; --label-ink:#111111; --shadow:3px 4px 0 #000; --paper:#F6F0DF; --fridge:#2A3530; --tub:#FFFFFF; color-scheme:dark;
 }
@@ -252,6 +252,8 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .results b{display:block;font-weight:600;font-size:14px}
 .results small{color:var(--muted);font-size:12.5px}
 .results .k{font-weight:700;font-size:14px;white-space:nowrap}
+#search-results:not(:empty) + #search-live > li:first-child,#search-live:not(:empty) + #search-results > li:first-child{border-top:1px solid var(--line)}
+.live-busy{display:flex;align-items:center;gap:8px;padding:10px 2px;margin:0}
 .results .tag{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);margin-right:6px}
 
 .plate{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:var(--shadow)}

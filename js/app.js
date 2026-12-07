@@ -18,7 +18,7 @@ import * as G from './gemini.js';
 import { GEMINI_PROXY as PROXY_SET, PLUS_CHECKOUT_URL, PLUS_PRICE, PLUS_DAILY_LIMIT } from './config.js';
 // the example address from the instructions isn't a real server
 const GEMINI_PROXY = ((v) => !v || /yourname\.workers\.dev/i.test(v) ? '' : /^https?:\/\//i.test(v) ? v : 'https://' + v)(String(PROXY_SET || '').trim());
-import { searchOnline, webSearchURL, setFdcKey } from './online.js';
+import { searchOnline, webSearchURL, setFdcKey, setFdcProxy, fdcRoomy, typicalPick } from './online.js';
 import { parseLabel, labelToP100 } from './label.js';
 import { WEIGH_POINTS, QUESTIONS, URINE, sportDefaults, hrMax, zoneOf, summarizeHR, connectHR, dayMetrics, feelScore, weekStats, replicate, COMPARE_ROWS } from './sports.js';
 
@@ -90,7 +90,7 @@ const S = {
   hr:{conn:null, name:'', bpm:0, rec:false, samples:[], err:''},
   desc:{text:'', applied:null, online:null}, rest:{chain:null, src:'', ask:null, manual:null, no:false, filter:''},
   eo:{q:'', chain:null, kind:null, menu:null, busy:false, step:'', err:'', tKcal:'', tP:''},
-  myFoods:[], online:{q:'', busy:false, items:null, errors:[]}, lbl:null,
+  myFoods:[], online:{q:'', busy:false, items:null, errors:[]}, live:{q:'', busy:false, items:null}, lbl:null,
   gm:{photo:null, type:null},
 };
 let DB = null, INDEX = null, BYID = null, R = null;
@@ -664,20 +664,22 @@ async function runPackaged(){
 async function typeAdd(){
   const text = $('#type-in').value.trim(), msg = $('#type-msg');
   if (!text) { $('#type-in').focus(); return; }
-  const items = [], missing = [], online = [], ask = [];   // ask: what Gemini gets when the app can't find it
+  const items = [], missing = [], online = [], ask = [], loose = [];   // ask: what Gemini gets when the app can't find it
   const gem = gemOn() || sharedAsk();
   for (const chunk of text.split(/[;\n,]+/).map(x => x.trim()).filter(Boolean)){
     const pt = pantryTagged(chunk);
     if (pt != null) { const it = pantryItemFor(pt); if (it) items.push(it); else missing.push(`${pt} (not in your pantry)`); continue; }
     const chainHere = detectChain(chunk);
     if (!chainHere) { const mineAll = myFoodFor(chunk); if (mineAll) { items.push(mineAll); continue; } }
-    if (!chainHere && brandOf(chunk)) { if (navigator.onLine) { online.push(chunk); continue; } }
+    if (!chainHere && brandOf(chunk)) { if (navigator.onLine) { online.push({seg:chunk, brand:true}); continue; } }
     for (const seg of splitMeal(chunk)){
       if (chainHere) { const ci = chainItemFor(seg, chainHere, true); if (ci) { items.push(ci); continue; } if (!nameWords(stripChainName(seg, chainHere)).length) continue; if (gem) { ask.push(/\b(from|at)\b/i.test(seg) || detectChain(seg) ? seg : `${seg} from ${chainHere.name}`); continue; } }
       const mine = myFoodFor(seg); if (mine) { items.push(mine); continue; }
       const r = parseSegment(seg, INDEX, BYID);
       if (!r) continue;
-      if (r.missing) { if (gem) ask.push(r.text); else missing.push(r.text); continue; }
+      // not in the app's list: Gemini with Plus; on the free plan, Open Food Facts and USDA
+      if (r.missing) { if (gem) ask.push(r.text); else if (navigator.onLine) online.push({seg}); else missing.push(r.text); continue; }
+      if (navigator.onLine && looseMatch(seg, r)) { loose.push({seg, r}); continue; }
       items.push(...itemsFromParsed(r));
     }
   }
@@ -687,34 +689,65 @@ async function typeAdd(){
   };
   show();
   if (items.length) { addToPlate(items); $('#type-in').value = ''; }
-  for (const seg of online){
+  for (const {seg, brand} of online){
     msg.hidden = false; msg.className = 'notice'; msg.textContent = `Looking up “${seg}” online…`;
     try {
       const {q, items:res} = await lookupOnline(seg);
-      const top = res[0];
-      if (top && top.score >= 0.8) { const it = onlinePlateItem(top, seg); addToPlate([it]); rememberOnline(top); $('#type-in').value = ''; }
-      else { S.online = {q, busy:false, items:res, errors:[], seg}; renderTypeExtra(); if (gem) ask.push(seg); else missing.push(`${seg} (pick the right one below)`); }
+      // a brand: the closest name; a food in general terms: the most typical product with every word
+      const top = brand ? (res[0] && res[0].score >= 0.8 ? res[0] : null) : typicalPick(res);
+      if (top) { const it = onlinePlateItem(top, seg); addToPlate([it]); rememberOnline(top); $('#type-in').value = ''; }
+      else { S.online = {q, busy:false, items:res, errors:[], seg}; renderTypeExtra(); if (gem) ask.push(seg); else missing.push(res.length ? `${seg} (pick the right one below)` : seg); }
     } catch {
       const r = parseSegment(seg, INDEX, BYID);
       if (r && !r.missing) addToPlate(itemsFromParsed(r)); else if (gem) ask.push(seg); else missing.push(seg);
     }
   }
+  for (const {seg, r} of loose){
+    msg.hidden = false; msg.className = 'notice'; msg.textContent = `Checking “${seg}” online…`;
+    const its = await resolveLoose(seg, r);
+    if (its.length) { addToPlate(its); $('#type-in').value = ''; }
+  }
   show();
   if (ask.length) geminiText(ask.join(', '));
 }
 function rememberOnline(r){ addMyFood({name:r.name, brand:r.brand, servingG:r.servingG || 100, servingD:r.servingD || '100 g', p:r.p, src:'custom', from:r.src}); }
-let searchT = 0;
+let searchT = 0, liveT = 0;
+function clearSearch(){ $('#search-results').innerHTML = ''; $('#search-in').value = ''; clearTimeout(liveT); S.live = {q:'', busy:false, items:null}; renderLive(); }
+// Open Food Facts (and USDA, when Munchmark's server or your own key has searches to spare) once typing pauses:
+// under the app's own list, or above it when the app's top matches miss a typed word and an online one has them all
+let localFull = true;
+function renderLive(){
+  const el = $('#search-live'), res = $('#search-results'); if (!el) return;
+  const L = S.live;
+  const first = !localFull && !L.busy && (L.items || []).some(it => it.score >= 1);
+  if (first ? el.nextElementSibling !== res : el.previousElementSibling !== res) (first ? res.before(el) : res.after(el));
+  if (!L.q) { el.innerHTML = ''; return; }
+  if (L.busy) { el.innerHTML = `<li><p class="fine live-busy"><span class="spin"></span> Checking Open Food Facts${fdcRoomy() ? ' and USDA' : ''}…</p></li>`; return; }
+  el.innerHTML = (L.items || []).map((r, i) => onlineRowHTML(r, i, 'live')).join('') +
+    `<li><button type="button" data-action="online-search"><span><b><span class="tag">Online</span>${L.items && L.items.length ? 'More store brands &amp; labels' : 'Search store brands &amp; labels'} for “${esc(L.q)}”</b><small>Open Food Facts and USDA FoodData Central</small></span><span class="k">›</span></button></li>`;
+}
+async function runLive(q){
+  S.live = {q, busy:true, items:null}; renderLive();
+  let items = [];
+  try { items = (await searchOnline(q, {fdcKey:settings().fdcKey || '', fdc:fdcRoomy(), demo:false})).items.slice(0, 6); } catch {}
+  if (S.live.q !== q) return;   // typing moved on
+  S.live = {q, busy:false, items}; renderLive();
+}
 function runSearch(){
   const q = $('#search-in').value.trim(), out = $('#search-results');
-  if (q.length < 2) { out.innerHTML = ''; return; }
+  if (q.length >= 3 && navigator.onLine) { if (S.live.q !== q) { clearTimeout(liveT); S.live = {q, busy:true, items:null}; liveT = setTimeout(() => runLive(q), 800); } }
+  else { clearTimeout(liveT); S.live = {q:'', busy:false, items:null}; }
+  if (q.length < 2) { out.innerHTML = ''; localFull = true; renderLive(); return; }
   const qt = tokens(q);
   const labs = LABELS.filter(l => { const lt = tokens(l[0]); return qt.every(t => lt.some(w => w.startsWith(t))); }).slice(0, 4);
   const usda = search(INDEX, q, 12);
   const mine = S.myFoods.filter(f => qt.every(t => tokens(`${f.brand || ''} ${f.name}`).some(w => w.startsWith(t)))).slice(0, 5);
+  localFull = !!(labs.length || mine.length || usda.slice(0, 3).some(f => !looseMatch(q, {name:f[1]})));
+  renderLive();
   out.innerHTML = mine.map(f => `<li><button type="button" data-action="add-my" data-id="${esc(f.id)}"><span><b><span class="tag">Mine</span>${esc(f.brand ? f.brand + ' ' : '')}${esc(f.name)}</b><small>${esc(f.servingD || '100 g')}</small></span><span class="k tnum">${int(f.p[0] * (f.servingG || 100) / 100)} kcal</span></button></li>`).join('') + labs.map(l => `<li><button type="button" data-action="add-label" data-label="${esc(l[0])}"><span><b><span class="tag">Quick</span>${esc(cap(l[0]))}</b><small>${esc(l[2])}</small></span><span class="k tnum">${int(labelKcal(l))} kcal</span></button></li>`).join('') +
     usda.map(f => { const n = f.length, sg = f[n-4], sd = f[n-3]; const g = sg || 100; return `<li><button type="button" data-action="add-usda" data-ndb="${f[0]}"><span><b>${esc(shortName(f[1]))}</b><small>${esc(sd ? tidy(sd) : '100 g')} · ${esc(f[1])}</small></span><span class="k tnum">${int(num(f[3]) * g / 100)} kcal</span></button></li>`; }).join('') ||
     `<li><p class="fine" style="padding:10px 0">No matches. Try fewer or simpler words, like “chicken thigh”.</p></li>`;
-  out.innerHTML += `<li><button type="button" data-action="online-search"><span><b><span class="tag">Online</span>Search store brands &amp; labels for “${esc(q)}”</b><small>Open Food Facts and USDA FoodData Central</small></span><span class="k">›</span></button></li>`;
+  if (q.length < 3 || !navigator.onLine) out.innerHTML += `<li><button type="button" data-action="online-search"><span><b><span class="tag">Online</span>Search store brands &amp; labels for “${esc(q)}”</b><small>Open Food Facts and USDA FoodData Central</small></span><span class="k">›</span></button></li>`;
 }
 
 /* ---------- body ---------- */
@@ -2381,11 +2414,40 @@ function menuPlateItem(it, i = 0){
   return pi;
 }
 
-/* ---------- typed brand foods -> online lookup ---------- */
+/* ---------- typed foods -> Open Food Facts and USDA FoodData Central ---------- */
+// the words to search for: no amounts ("2", "6 oz", "a bowl of") or sizes, which only get in the way of matching names
+const MEASURE_OF = /\b(cups?|bowls?|glass(es)?|plates?|servings?|slices?|pieces?|cans?|bottles?|bags?|box(es)?|packs?|packets?|scoops?|handfuls?|orders?)\s+of\b/gi;
+// an amount with its unit: "6 oz", "2 scoops", "a cup" (a unit word on its own, as in "protein bar", is part of the name)
+const AMOUNT = /(\d+(\.\d+)?|½|¼|¾|\b(an?|one|two|three|four|five|six|half))\s*(kg|grams?|g|ounces?|oz|fl\.?\s?oz|lbs?|pounds?|ml|cups?|tbsp|tsp|tablespoons?|teaspoons?|servings?|bars?|pieces?|cans?|containers?|packets?|packs?|bottles?|scoops?|slices?|pouch(es)?|bags?|cartons?|items?)\b/gi;
+function onlineQuery(seg){
+  return String(seg).replace(MEASURE_OF, ' ').replace(AMOUNT, ' ').replace(/^\s*((\d+(\.\d+)?|½|¼|¾|an?|one|two|three|four|five|six|half)\s+)+/i, ' ')
+    .replace(/\b(extra large|large|medium|small|big)\b/gi, ' ').replace(/\s+/g, ' ').trim() || String(seg).trim();
+}
 async function lookupOnline(seg){
-  const q = seg.replace(/(\d+(\.\d+)?|½|¼|¾)\s*(kg|grams?|g|ounces?|oz|lbs?|ml|servings?|bars?|pieces?|cans?|bottles?|packs?|scoops?|cups?)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  const q = onlineQuery(seg);
   const {items} = await searchOnline(q, {fdcKey:settings().fdcKey || ''});
   return {q, items};
+}
+// The words that name the food, leaving out amounts, sizes, cooking words and filler.
+const LOOSE_SKIP = /^(large|medium|small|big|whole|extra|homemade|fresh|plain|regular|leftover|organic|cooked|grilled|baked|roasted|fried|boiled|steamed|toasted|sauteed|scrambled|raw|some|my|with|and|of|the|a|an|one|two|three|four|five|six|half|piece|serving|portion)$/;
+const foodWords = seg => tokens(String(seg).replace(MEASURE_OF, ' ').replace(AMOUNT, ' ').replace(/\d+(\.\d+)?|½|¼|¾/g, ' ')).filter(t => !LOOSE_SKIP.test(t));
+// A guess from the full USDA table that leaves a typed word out ("oat milk latte" came back as "Oat bran, cooked").
+// The app's own food list (labels) is hand-picked, so its matches are trusted as they are.
+function looseMatch(seg, r){
+  if (!r || r.missing || r.label || !r.name) return false;
+  const q = foodWords(seg); if (!q.length) return false;
+  const nt = tokens(r.name);
+  return q.some(t => !nt.some(x => x === t || (t.length >= 3 && x.startsWith(t)) || (x.length >= 4 && t.startsWith(x))));
+}
+// For a loose guess: Open Food Facts / USDA when one of them has every typed word, else the app's guess.
+async function resolveLoose(seg, r){
+  if (navigator.onLine) {
+    try {
+      const pick = typicalPick((await lookupOnline(seg)).items);
+      if (pick) { rememberOnline(pick); return [onlinePlateItem(pick, seg)]; }
+    } catch {}
+  }
+  return itemsFromParsed(r);
 }
 function onlinePlateItem(r, text){
   const amt = text ? amountIn(text, r) : null;
@@ -2397,7 +2459,7 @@ function onlinePlateItem(r, text){
 const PORTION_ONLY = /^\s*((about|around|like|roughly)\s+)?(\d+(\.\d+)?|½|¼|¾|half|a half|quarter|double|triple|x\s?\d|\d\s?x)\s*(oz|ounces?|g|grams?|lbs?|kg|cups?|tbsp|tsp|slices?|pieces?|servings?|bowls?|plates?|portions?)?\s*$|^\s*(small|medium|large|extra large|kids?|half|double)( size| portion| serving)?\s*$/i;
 const normPortion = p => String(p).trim().toLowerCase().replace(/^(about|around|like|roughly)\s+/, '').replace(/^(a )?half\b/, '0.5').replace(/^quarter\b/, '0.25').replace(/^double\b/, '2').replace(/^triple\b/, '3').replace(/^x\s?(\d)/, '$1').replace(/^(\d)\s?x$/, '$1');
 function analyzeDesc(text){
-  const out = {plate:[], missing:[], portion:null, hint:[], brandSegs:[], notes:[]};
+  const out = {plate:[], missing:[], portion:null, hint:[], brandSegs:[], notes:[], loose:[]};
   const named = detectChain(text), chain = named || (S.rest.chain ? CHAIN_BY[S.rest.chain] : null);
   out.chain = named;
   // a package in the photo: the words describe it (flavor, size), so they steer the label search instead of adding foods
@@ -2429,8 +2491,9 @@ function analyzeDesc(text){
       if (mine) { out.plate.push(mine); out.notes.push(mine.name); continue; }
       if (brandOf(seg)) { out.brandSegs.push(seg); out.hint.push(seg); continue; }
       const r = parseSegment(seg, INDEX, BYID);
+      if (r && !r.missing && navigator.onLine && looseMatch(seg, r)) { out.loose.push({seg, r}); continue; }
       if (r && !r.missing) { const its = itemsFromParsed(r); out.plate.push(...its); out.notes.push(its.map(i => i.name).join(', ')); }
-      else out.hint.push(seg);
+      else { out.hint.push(seg); if (r && navigator.onLine) out.brandSegs.push(seg); }   // unknown: steers the label search, and is looked up online
     }
   }
   out.hint = out.hint.join(' ');
@@ -2462,6 +2525,8 @@ async function applyDesc(){
   }
   const a = analyzeDesc(text);
   S.desc.applied = a;
+  if (a.loose.length) { S.desc.online = {busy:true, q:a.loose.map(l => onlineQuery(l.seg)).join(', ')}; renderPhoto(); }
+  for (const {seg, r} of a.loose){ const its = await resolveLoose(seg, r); a.plate.push(...its); a.notes.push(its.map(i => i.name).join(', ')); }
   if (a.plate.length) addToPlate(a.plate, {quiet:true});
   // the photo's label search and restaurant menu both use the typed words
   if (S.photo && a.hint && !S.pk.busy) runPackaged();
@@ -2469,7 +2534,11 @@ async function applyDesc(){
   S.desc.online = null;
   if (a.brandSegs.length && (!S.photo || !S.pk.res?.items?.length) && navigator.onLine) {
     S.desc.online = {busy:true, q:a.brandSegs.join(', ')}; renderPhoto();
-    try { const r = await lookupOnline(a.brandSegs.join(' ')); S.desc.online = {busy:false, q:r.q, items:r.items.slice(0, 6), seg:a.brandSegs[0]}; }
+    try {
+      const segs = a.brandSegs.slice(0, 3), per = segs.length > 1 ? 4 : 6, found = [];
+      for (const seg of segs){ const r = await lookupOnline(seg); found.push(...r.items.slice(0, per).map(it => ({...it, seg}))); }
+      S.desc.online = {busy:false, q:segs.map(onlineQuery).join(', '), items:found, seg:segs[0]};
+    }
     catch { S.desc.online = {busy:false, q:a.brandSegs.join(', '), items:[], err:true}; }
   }
   renderPhoto();
@@ -2589,7 +2658,7 @@ function renderTypeExtra(){
   let html = labelCardHTML() + gmSectionHTML(S.gm.type, 'type', 'Gemini found');
   if (o.busy) html += `<div class="recbox"><span><span class="spin"></span> <b>Searching online for “${esc(o.q)}”…</b></span></div>`;
   else if (o.items) {
-    const errs = [o.errors.includes('fdc-rate') ? 'USDA’s shared key is busy right now; add your own free key in Body → Settings.' : o.errors.includes('fdc') ? 'USDA FoodData Central didn’t answer.' : '', o.errors.includes('off') ? 'Open Food Facts didn’t answer.' : ''].filter(Boolean);
+    const errs = [o.errors.includes('fdc-rate') ? 'USDA’s shared key is busy right now; add your own free key in Body → Settings.' : o.errors.includes('fdc-key') ? 'USDA didn’t accept the key in Body → Settings. Check it, or clear it to use Munchmark’s.' : o.errors.includes('fdc') ? 'USDA FoodData Central didn’t answer.' : '', o.errors.includes('off') ? 'Open Food Facts didn’t answer.' : ''].filter(Boolean);
     html += `<div class="sec"><div class="sec-head"><h2 class="h">Online results</h2><span class="sub">“${esc(o.q)}”</span></div>
       ${errs.length ? `<p class="notice">${esc(errs.join(' '))}</p>` : ''}
       ${o.items.length ? `<ul class="results">${o.items.map((r, i) => onlineRowHTML(r, i, 'type')).join('')}</ul>` : '<p class="fine">No online matches.</p>'}
@@ -2989,7 +3058,7 @@ function applyTheme(pick){
   if (t === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t);
   try { if (t === 'auto') localStorage.removeItem('munchmark.theme'); else localStorage.setItem('munchmark.theme', t); } catch {}
   const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  $('#theme-color')?.setAttribute('content', dark ? '#101412' : '#FFFFFF');
+  $('#theme-color')?.setAttribute('content', dark ? '#061200' : '#FFFFFF');
   $$('[data-theme-pick]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themePick === t)));
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyTheme(settings().theme));
@@ -3049,8 +3118,8 @@ document.addEventListener('click', e => {
     case 'bc-stop': bcStop(); bcMsg(''); break;
     case 'bc-lookup': lookupBarcode($('#bc-code').value); break;
     case 'type-add': typeAdd(); break;
-    case 'add-label': addToPlate(labelItems(b.dataset.label)); $('#search-results').innerHTML = ''; $('#search-in').value = ''; break;
-    case 'add-usda': { const f = BYID.get(Number(b.dataset.ndb)); if (f) { const n = f.length; const it = usdaItem(f[0], f[n-4] || 100, null, null); if (it) { addToPlate([it]); $('#search-results').innerHTML = ''; $('#search-in').value = ''; } } break; }
+    case 'add-label': addToPlate(labelItems(b.dataset.label)); clearSearch(); break;
+    case 'add-usda': { const f = BYID.get(Number(b.dataset.ndb)); if (f) { const n = f.length; const it = usdaItem(f[0], f[n-4] || 100, null, null); if (it) { addToPlate([it]); clearSearch(); } } break; }
     case 'pitem-del': {
       const {where} = findItem(b.dataset.id);
       if (where === 'recipe') S.ml.edit.items = S.ml.edit.items.filter(x => x.id !== b.dataset.id); else S.plate = S.plate.filter(x => x.id !== b.dataset.id);
@@ -3121,9 +3190,9 @@ document.addEventListener('click', e => {
     case 'desc-apply': applyDesc(); break;
     case 'online-search': runOnline($('#search-in').value.trim() || $('#type-in').value.trim()); break;
     case 'online-add': {
-      const src = b.dataset.ctx === 'desc' ? S.desc.online : S.online, r = src?.items?.[Number(b.dataset.i)]; if (!r) break;
-      addToPlate([onlinePlateItem(r, src.seg || '')]); rememberOnline(r); break; }
-    case 'add-my': { const f = S.myFoods.find(x => x.id === b.dataset.id); if (f) { addToPlate([servingItem({src:'custom', name:f.name, sub:f.brand ? `${f.brand} · My foods` : 'My foods', p:f.p, servingG:f.servingG, servingD:f.servingD}, f.servingG || 100)]); $('#search-results').innerHTML = ''; $('#search-in').value = ''; } break; }
+      const src = b.dataset.ctx === 'desc' ? S.desc.online : b.dataset.ctx === 'live' ? S.live : S.online, r = src?.items?.[Number(b.dataset.i)]; if (!r) break;
+      addToPlate([onlinePlateItem(r, r.seg || src.seg || '')]); rememberOnline(r); if (b.dataset.ctx === 'live') clearSearch(); break; }
+    case 'add-my': { const f = S.myFoods.find(x => x.id === b.dataset.id); if (f) { addToPlate([servingItem({src:'custom', name:f.name, sub:f.brand ? `${f.brand} · My foods` : 'My foods', p:f.p, servingG:f.servingG, servingD:f.servingD}, f.servingG || 100)]); clearSearch(); } break; }
     case 'lbl-scan': pickImage(f => scanLabel(f), !!b.dataset.cam); break;
     case 'lbl-cancel': S.lbl = null; renderTypeExtra(); break;
     case 'lbl-save': case 'lbl-once': {
@@ -3410,7 +3479,7 @@ async function boot(){
   setVocab([...vw]);
   initRestaurants({foods:db.foods, byId:BYID, search:(q, n) => search(INDEX, q, n)});
   S.pantry.forEach(f => { if (f.src === 'usda' && !f.full && BYID.get(f.ndb)) f.full = BYID.get(f.ndb)[1]; });
-  fillBodyForm(); setFdcKey(settings().fdcKey); applyTheme(settings().theme || (() => { try { return localStorage.getItem('munchmark.theme'); } catch { return null; } })());
+  fillBodyForm(); setFdcKey(settings().fdcKey); setFdcProxy(GEMINI_PROXY); applyTheme(settings().theme || (() => { try { return localStorage.getItem('munchmark.theme'); } catch { return null; } })());
   const h = (location.hash || '').slice(1);
   $('#b-sport').innerHTML = Object.entries(SPORTS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
   fillBodyForm();

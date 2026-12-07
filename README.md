@@ -10,7 +10,7 @@ A calorie and nutrition tracker that runs on your phone. No account and no ads. 
 - **Brands:** the label reader tries sideways and light-on-dark text, and when it can read the brand but not the flavor it asks you to pick instead of guessing.
 - **Restaurants:** McDonald's, Burger King, Wendy's, Taco Bell, KFC, Popeyes, Subway, Chick-fil-A, the big pizza chains and several sit-down chains are recognized from printed words on the packaging (or the image model, if downloaded) and their USDA-analyzed menu items are offered, ranked for the photo. Other chains get typical dishes for that kind of restaurant.
 - **Eat out (Meals tab):** type a restaurant or snap its menu board (chains print calories) and get picks sized to what's left of your calories and protein today: best fits, most protein for the calories, and lighter options.
-- **Online search:** Type mode searches Open Food Facts and USDA FoodData Central branded labels (free; add your own api.data.gov key in Body → Settings for more than ~30 searches an hour), plus a link to search the web.
+- **Online search (free plan included):** typed foods the app's own list doesn't know, or only half-matches ("oat milk latte" used to come back as oat bran), are looked up in Open Food Facts and USDA FoodData Central automatically. A brand gets its closest product; a food named in general terms ("pad thai") gets the most typical product that has every typed word (calories nearest the median of those products, preferring ones with a listed serving size), and the pick is saved to My foods. The search box shows online matches as you type, first when the app's own list misses a word. USDA searches go through the Munchmark server, which holds the app's api.data.gov key (`FDC_KEY`) and caches answers for a week; without that key, phones fall back to USDA's shared DEMO_KEY (about 30 searches an hour per connection). A person can still put their own key in Body → Settings.
 - **Nutrition label scan:** read the Nutrition Facts on a package, or a screenshot of a website's nutrition info, check the numbers and save it to My foods.
 - **Pantry tag:** write "(pantry)" after a food anywhere you type (Type, photo details, recipe lists) to use the exact item from your pantry, e.g. `Chobani yogurt 200 g (pantry)`.
 - **Barcode:** scan packaged food for nutrition from Open Food Facts.
@@ -28,7 +28,7 @@ A calorie and nutrition tracker that runs on your phone. No account and no ads. 
 
 ## Munchmark Plus server
 
-Plus members' Gemini requests go through the small server in `worker/gemini-proxy.js` (a free Cloudflare Worker). It checks each phone's license key with Lemon Squeezy, keeps the Gemini key secret and passes the request to Google. Free users never touch it.
+Plus members' Gemini requests go through the small server in `worker/gemini-proxy.js` (a free Cloudflare Worker). It checks each phone's license key with Lemon Squeezy, keeps the Gemini key secret and passes the request to Google. It also runs everyone's USDA FoodData Central searches (`/usda/search`, no license needed) so the app's USDA key stays secret; that's the only thing free users use it for.
 
 1. Make a Gemini key at aistudio.google.com/apikey. Before the first sale, turn billing on for its Google project (Plus promises the paid tier, where Google doesn't use requests to improve its products) and set a budget alert in Google Cloud. Flash-Lite costs about $0.002 a photo.
 2. Sign up free at dash.cloudflare.com. Open **Workers & Pages → Create**, start from the **Hello World** worker, name it (for example `macro-lens-gemini`) and **Deploy**.
@@ -40,6 +40,8 @@ Plus members' Gemini requests go through the small server in `worker/gemini-prox
    - `ADMIN_KEY` (Secret): a long password of your own (12+ characters) for the free-codes page.
    - `FREE_TIER` (Text): `no` once billing is on. While it's unset, the server refuses the EU, EEA, UK and Switzerland, as Google requires for free-tier keys.
    - `DAILY_LIMIT` (Text, optional): Gemini answers per license per day, default 15.
+   - `FDC_KEY` (Secret): a free api.data.gov key from fdc.nal.usda.gov/api-key-signup (instant, by email; 1,000 searches an hour). Every phone's USDA searches use it, and answers are cached for a week. Without it, phones use USDA's shared DEMO_KEY.
+   - `USDA_HOURLY_LIMIT` (Text, optional): USDA searches per hour from one connection, default 120 (cached answers don't count).
    Then **Deploy**.
    For free codes, also open **Storage & Databases → KV → Create**, name it `munchmark-codes`, then in the worker's **Settings → Bindings → Add → KV namespace** use the variable name `CODES` and pick that namespace. **Deploy** again.
 5. In Lemon Squeezy, make the Plus product (monthly, yearly and the founding lifetime variant) and turn on **License keys** for it. Buyers get the key in their receipt email.
@@ -50,7 +52,7 @@ Plus members' Gemini requests go through the small server in `worker/gemini-prox
 
 Open `https://<your worker address>/admin` (for example `https://api.munchmarkai.app/admin`) and sign in with `ADMIN_KEY`. Type who a code is for and tap **Make code**; **Copy message** copies a ready-to-send text with the code and where to paste it. Each code is permanent and has no daily limit: it works until you flip its switch off (or delete it), and flipping it back on restores it. Changes reach every phone within a minute or two. The page shows when each code was last used. Ten wrong passwords from one connection lock the page for an hour.
 
-How it's protected: the server only answers your app's site (`ALLOWED_ORIGINS`, default `https://munchmarkai.app` and `https://www.munchmarkai.app`), only with a working license or free code, only allows the cheap Flash-Lite models, limits each internet connection to `HOURLY_LIMIT` requests an hour (default 40) and each paid license to `DAILY_LIMIT` answers a day (free codes have no daily limit). A license check is remembered for 6 hours. A canceled subscription's key stops working when the paid period ends. Google's Gemini API terms require users to be 18 or older, so activating Plus confirms that.
+How it's protected: the USDA search route answers anyone using your app's site, with no license, but only searches (no Gemini), at most `USDA_HOURLY_LIMIT` an hour per connection, and never shows the key. Everything else: the server only answers your app's site (`ALLOWED_ORIGINS`, default `https://munchmarkai.app` and `https://www.munchmarkai.app`), only with a working license or free code, only allows the cheap Flash-Lite models, limits each internet connection to `HOURLY_LIMIT` requests an hour (default 40) and each paid license to `DAILY_LIMIT` answers a day (free codes have no daily limit). A license check is remembered for 6 hours. A canceled subscription's key stops working when the paid period ends. Google's Gemini API terms require users to be 18 or older, so activating Plus confirms that.
 
 Update order: upload the new app first, then the new worker code, so phones on the old app version aren't cut off mid-update.
 

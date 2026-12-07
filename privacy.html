@@ -8,7 +8,7 @@
 <title>Munchmark privacy policy</title>
 <style>
   :root{--bg:#F2F4EE;--ink:#17201A;--muted:#55605A;--line:#D8DDD3;--accent:#2E7A4D}
-  @media (prefers-color-scheme: dark){:root{--bg:#0F1311;--ink:#E8EDE9;--muted:#A3ADA6;--line:#2A322D;--accent:#6CC491}}
+  @media (prefers-color-scheme: dark){:root{--bg:#061200;--ink:#E8EDE9;--muted:#A3ADA6;--line:#2A322D;--accent:#6CC491}}
   body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
   main{max-width:720px;margin:0 auto;padding:24px 16px 64px}
   h1{font-size:26px;margin:8px 0 4px} h2{font-size:18px;margin:28px 0 6px}
@@ -20,7 +20,7 @@
 <main>
 <p><a href="./">← Back to Munchmark</a></p>
 <h1>Privacy policy</h1>
-<p class="muted">Effective October 19, 2026. Contact: <a href="mailto:munchmarksupport@gmail.com">munchmarksupport@gmail.com</a></p>
+<p class="muted">Effective December 7, 2026. Contact: <a href="mailto:munchmarksupport@gmail.com">munchmarksupport@gmail.com</a></p>
 
 <p>Munchmark is a calorie and nutrition tracker that keeps your log on your own phone. There is no account, no advertising and no selling or sharing of your data for advertising.</p>
 
@@ -33,9 +33,9 @@
 
 <h2>What leaves your phone, and why</h2>
 <ul>
-  <li><b>Food lookups.</b> Words you search, words read from a label and barcode numbers are sent to <a href="https://world.openfoodfacts.org">Open Food Facts</a> and <a href="https://fdc.nal.usda.gov">USDA FoodData Central</a> to find nutrition. Photos are not sent to them.</li>
+  <li><b>Food lookups.</b> Words you search, foods you type that the app's own list doesn't know, words read from a label and barcode numbers are sent to <a href="https://world.openfoodfacts.org">Open Food Facts</a> and <a href="https://fdc.nal.usda.gov">USDA FoodData Central</a> to find nutrition. Photos are not sent to them. USDA searches go through our server on Cloudflare, which adds Munchmark's USDA key; it keeps the answers to searches for up to a week so repeat searches don't go to USDA again, but not who searched. If you add your own USDA key in Settings, your searches go straight to USDA instead.</li>
   <li><b>The on-device recognizer.</b> If you download it, its model files come from Hugging Face. Your photos are then analyzed on the phone and not uploaded.</li>
-  <li><b>Free plan: nothing else.</b> On the free plan, food recognition runs on your phone. Photos never leave it.</li>
+  <li><b>Free plan: nothing else.</b> On the free plan, food recognition runs on your phone. Photos never leave it; only the food lookups above go online.</li>
   <li><b>Gemini AI (Munchmark Plus only).</b> If you choose Gemini and activate Plus, the photo, your details, menu photos or the typed food you ask about are sent through our server on Cloudflare to the Google Gemini API, and the answer comes back to your phone. Our server checks your license key with Lemon Squeezy and doesn't keep photos or text. Cloudflare may keep standard request logs, such as IP addresses, for a short time.
     <ul>
       <li>Plus requests use Google's paid tier, where Google doesn't use them to improve its products.</li>
@@ -56,7 +56,7 @@
 <p>If Gemini isn't available in your country, Plus can't be used there, but the free plan works everywhere.</p>
 
 <h2>Deleting your data</h2>
-<p>Delete the app from your home screen and clear this site's data in your browser settings. That removes everything, because nothing is stored on our servers. To delete your purchase record, email us.</p>
+<p>Delete the app from your home screen and clear this site's data in your browser settings. That removes everything, because nothing about you is stored on our servers. To delete your purchase record, email us.</p>
 
 <h2>Changes</h2>
 <p>If this policy changes, the new version is posted here with a new date.</p>
