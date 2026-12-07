@@ -16,6 +16,7 @@ import { waterGoal, estimate, bloatLabel, COMPONENT_LABEL } from './water.js';
 import { CHAINS, CHAIN_BY, KIND_LABEL, initRestaurants, menuFor, genericMenu, detectChain, chainByName, kindFromName, rankMenu, portionsOf, nutOf, suggest, parseMenuText, parseMenuWords, estimateMenuItem, stripChainName, menuRole } from './restaurants.js';
 import * as G from './gemini.js';
 import { GEMINI_PROXY as PROXY_SET, PLUS_CHECKOUT_URL, PLUS_PRICE, PLUS_DAILY_LIMIT } from './config.js';
+import * as MF from './matfuel.js';
 // the example address from the instructions isn't a real server
 const GEMINI_PROXY = ((v) => !v || /yourname\.workers\.dev/i.test(v) ? '' : /^https?:\/\//i.test(v) ? v : 'https://' + v)(String(PROXY_SET || '').trim());
 import { searchOnline, webSearchURL, setFdcKey, setFdcProxy, fdcRoomy, typicalPick } from './online.js';
@@ -160,7 +161,7 @@ async function loadAll(){
   S.days = {};
   for (const [k, v] of Object.entries(all)) if (k.startsWith('day-') && v && v.date) S.days[v.date] = v;
 }
-function saveDay(date){ const d = S.days[date]; store.put('day-' + date, dayHasData(d) ? d : null); }
+function saveDay(date){ const d = S.days[date]; store.put('day-' + date, dayHasData(d) ? d : null); mfSend?.soon(); }
 function saveProfile(){ store.put('profile', S.profile); }
 function savePantry(){ store.put('pantry', S.pantry); }
 const settings = () => (S.profile.settings ||= {});
@@ -931,7 +932,7 @@ function saveBodyFat(){
 /* ---------- backup ---------- */
 function exportBackup(){
   // the Gemini key stays on this phone and out of backup files
-  const data = JSON.stringify({app:'macro-lens', version:2, exported:new Date().toISOString(), profile:{...S.profile, settings:{...(S.profile.settings || {}), gemKey:undefined, gemInfo:undefined, plusKey:undefined, plusInfo:undefined}}, days:S.days, pantry:S.pantry, recipes:S.recipes.map(r => ({...r, items:r.items.map(stripItem)})), containers:S.containers, myFoods:S.myFoods});
+  const data = JSON.stringify({app:'macro-lens', version:2, exported:new Date().toISOString(), profile:{...S.profile, settings:{...(S.profile.settings || {}), gemKey:undefined, gemInfo:undefined, plusKey:undefined, plusInfo:undefined, matfuel:undefined}}, days:S.days, pantry:S.pantry, recipes:S.recipes.map(r => ({...r, items:r.items.map(stripItem)})), containers:S.containers, myFoods:S.myFoods});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([data], {type:'application/json'}));
   a.download = `munchmark-backup-${dayKey()}.json`;
@@ -945,7 +946,7 @@ async function importBackup(file){
     if (!j || j.app !== 'macro-lens' || typeof j.days !== 'object') throw 0;
     let n = 0;
     for (const [k, v] of Object.entries(j.days)) { if (v && v.date === k && Array.isArray(v.entries)) { S.days[k] = v; saveDay(k); n++; } }
-    if (j.profile && typeof j.profile === 'object') { const keep = {gemKey:settings().gemKey, gemInfo:settings().gemInfo, plusKey:settings().plusKey, plusInfo:settings().plusInfo, gemShared:settings().gemShared}; S.profile = j.profile; Object.assign(settings(), Object.fromEntries(Object.entries(keep).filter(([, v]) => v != null && v !== ''))); saveProfile(); fillBodyForm(); }
+    if (j.profile && typeof j.profile === 'object') { const keep = {gemKey:settings().gemKey, gemInfo:settings().gemInfo, plusKey:settings().plusKey, plusInfo:settings().plusInfo, gemShared:settings().gemShared, matfuel:settings().matfuel}; S.profile = j.profile; Object.assign(settings(), Object.fromEntries(Object.entries(keep).filter(([, v]) => v != null && v !== ''))); saveProfile(); fillBodyForm(); }
     if (Array.isArray(j.pantry)) { S.pantry = j.pantry; savePantry(); }
     if (Array.isArray(j.recipes)) { S.recipes = j.recipes; saveRecipes(); }
     if (Array.isArray(j.containers)) { S.containers = j.containers; saveContainers(); }
@@ -2882,6 +2883,46 @@ function setAiChoice(v){
   if (S.gm.type?.choice) S.gm.type = null;
   renderGemStatus(); renderTypeExtra(); if (S.photo) renderPhoto();
 }
+/* ---------- Send to MatFuel ---------- */
+// A wrestler who also uses MatFuel connects the two there (Me → Munchmark); after that, foods, water and morning
+// weigh-ins logged here show up in MatFuel. See js/matfuel.js.
+const mfCode = () => (settings().matfuel && settings().matfuel.code) || '';
+const mfSend = MF.matfuelOffered() ? MF.makeSender({
+  getCode: mfCode,
+  build: () => MF.buildDays(S.days, entryTotals, drankOz),
+  onSent: at => { const m = settings().matfuel; if (m) { m.at = at || new Date().toISOString(); m.err = ''; saveProfile(); renderMatfuel(); } },
+  onError: msg => { const m = settings().matfuel; if (m) { m.err = msg; renderMatfuel(); } },
+}) : null;
+function renderMatfuel(){
+  const box = $('#mf-sec'); if (!box) return;
+  box.hidden = !MF.matfuelOffered();
+  const m = settings().matfuel, on = !!(m && m.code);
+  const inp = $('#set-matfuel'); if (inp && document.activeElement !== inp) inp.value = on ? MF.prettyCode(m.code) : '';
+  $('#mf-off').hidden = !on;
+  const st = $('#mf-status');
+  if (st) st.textContent = !on ? 'Not connected.' : m.err ? `Connected, but the last send didn’t go through: ${m.err}` : m.at ? `✓ Connected. Last sent ${new Date(m.at).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'})}.` : '✓ Connected. Your log is sent after your next change.';
+}
+function mfConnect(raw){
+  if (!MF.validCode(raw)) { toast('That code doesn’t look right. Copy it from MatFuel → Me → Munchmark.'); return; }
+  settings().matfuel = {code: MF.cleanCode(raw)}; saveProfile();
+  mfSend.reset(); renderMatfuel(); mfSend.flush();
+  toast('Connected to MatFuel. What you log here now shows up there.');
+}
+function mfDisconnect(){
+  const code = mfCode(); if (!code) return;
+  settings().matfuel = null; saveProfile(); renderMatfuel();
+  MF.forgetDays(code).catch(() => {});
+  toast('Disconnected from MatFuel. Nothing more is sent.');
+}
+/** MatFuel's "Connect Munchmark" opens munchmarkai.app/#matfuel=CODE. */
+function mfFromLink(h){
+  const m = /^matfuel=([A-Za-z0-9-]{20,30})$/.exec(h || '');
+  if (!m || !MF.matfuelOffered()) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (MF.cleanCode(m[1]) === mfCode()) { toast('Already connected to MatFuel.'); return; }
+  if (!MF.validCode(m[1])) { toast('That MatFuel link doesn’t look right. Try Connect in MatFuel again.'); return; }
+  if (confirm('Connect to MatFuel? Foods, water and morning weigh-ins you log here (the last 7 days) will be sent to MatFuel’s team server so they show up in MatFuel. You can turn it off in Body → Settings.')) mfConnect(m[1]);
+}
 const shortDate = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'}); };
 function renderGemStatus(kcal){
   const st = settings(), i = st.gemInfo, n = G.usedToday(), mode = gemMode();
@@ -3046,7 +3087,7 @@ function setTab(t){
   if (t === 'macro') renderMacro();
   if (t === 'cal') renderCal();
   if (t === 'scan') { renderScan(); if (S.rec.state === 'unknown') checkRecognizer(); }
-  if (t === 'body') { renderBody(); renderGemStatus(); }
+  if (t === 'body') { renderBody(); renderGemStatus(); renderMatfuel(); }
   if (t === 'week') renderWeek();
   if (t === 'pantry') { renderPantry(); if (S.rec.state === 'unknown') checkRecognizer(); }
   if (t !== 'scan' && S.bcTarget && t !== 'pantry') S.bcTarget = null;
@@ -3233,6 +3274,8 @@ document.addEventListener('click', e => {
       break; }
     case 'plus-soon': toast('Munchmark Plus is coming soon. The on-device recognizer is free in the meantime.'); break;
     case 'plus-check': plusActivate(); break;
+    case 'mf-connect': mfConnect($('#set-matfuel').value); break;
+    case 'mf-off': mfDisconnect(); break;
     case 'gem-test': { const v = $('#set-gem').value.trim(); if (v !== gemKey()) { settings().gemKey = v; settings().gemInfo = null; G.forget(); saveProfile(); } gemTest(); break; }
     case 'eo-log': { const c = S.eo.sg?.[b.dataset.list]?.[Number(b.dataset.i)]; if (c) logCombo(c); break; }
     /* water */
@@ -3481,6 +3524,7 @@ async function boot(){
   S.pantry.forEach(f => { if (f.src === 'usda' && !f.full && BYID.get(f.ndb)) f.full = BYID.get(f.ndb)[1]; });
   fillBodyForm(); setFdcKey(settings().fdcKey); setFdcProxy(GEMINI_PROXY); applyTheme(settings().theme || (() => { try { return localStorage.getItem('munchmark.theme'); } catch { return null; } })());
   const h = (location.hash || '').slice(1);
+  mfFromLink(h);
   $('#b-sport').innerHTML = Object.entries(SPORTS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
   fillBodyForm();
   setTab(['scan','body','week','pantry','meals','containers','eatout','sports'].includes(h) ? h : 'today');

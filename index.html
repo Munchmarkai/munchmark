@@ -429,6 +429,15 @@
         </div></div>
       <label class="switch" for="set-wrapped"><span><b>Story-style weekly recap</b><small>Your week as full-screen stories. Off shows the same recap as a simple report.</small></span><input type="checkbox" id="set-wrapped" role="switch"></label>
     </div>
+    <div class="sec" id="mf-sec" hidden>
+      <h2 class="h">MatFuel</h2>
+      <p class="fine">Use MatFuel, the wrestling meal plan? Connect it and the foods, water and morning weigh-ins you log here show up there too, so you only log once. Get the code in MatFuel → Me → Munchmark (or tap Connect Munchmark there).</p>
+      <label for="set-matfuel">MatFuel link code</label>
+      <div class="fix-row"><input type="text" class="secret" id="set-matfuel" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"><button type="button" class="btn primary sm" data-action="mf-connect">Connect</button></div>
+      <p class="fine" id="mf-status" aria-live="polite"></p>
+      <button type="button" class="btn ghost sm" data-action="mf-off" id="mf-off" hidden>Disconnect</button>
+      <p class="fine">Only the last 7 days are sent (food names and numbers, water, morning weight; no photos), to MatFuel’s team server, and only while connected. Disconnecting deletes them there.</p>
+    </div>
     <div class="sec">
       <h2 class="h">Backup &amp; about</h2>
       <p class="fine">Everything you log stays on this phone. Export a backup now and then so you can restore it on a new phone or after clearing Chrome's data.</p>
