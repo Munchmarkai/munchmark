@@ -180,20 +180,33 @@ function calcBody(p){
   const raw = tdee + (GOAL[p.goal] ?? 0);
   let goal = Math.max(raw, Math.min(floor, tdee));
   const custom = num(p.customKcal) >= 800;
-  const floorHit = goal > raw && !custom;
   if (custom) goal = num(p.customKcal);
   goal = Math.round(goal / 10) * 10;
   // protein: 1 g per pound of body weight, with 10% either way counting as on target
-  const protein = Math.round(w), proteinLo = Math.round(w * 0.9), proteinHi = Math.round(w * 1.1);
-  const fat = Math.round(goal * 0.28 / 9);
-  const carbs = Math.max(0, Math.round((goal - protein * 4 - fat * 9) / 4));
-  return {kg, cm, bmi, bmr, tdee, goal, protein, proteinLo, proteinHi, fat, carbs, floorHit, custom};
+  const m = macroSplit(goal, Math.round(w), p, custom);
+  const floorHit = goal > raw && !custom && !m.fromMacros;
+  return {kg, cm, bmi, bmr, tdee, goal:m.kcal, protein:m.protein, proteinLo:m.proteinLo, proteinHi:m.proteinHi, fat:m.fat, carbs:m.carbs, floorHit, custom: custom || m.fromMacros, cm_:m};
+}
+// Custom macro goals (grams) the person typed in Me → Your stats; 0 means "work it out".
+const customMacros = p => ({p:Math.round(num(p.customProtein)) > 0 ? Math.round(num(p.customProtein)) : 0,
+  c:Math.round(num(p.customCarbs)) > 0 ? Math.round(num(p.customCarbs)) : 0, f:Math.round(num(p.customFat)) > 0 ? Math.round(num(p.customFat)) : 0});
+// Splits a calorie goal into protein, carbs and fat. Any macro the person set is used as is; fat defaults to 28%
+// of calories and carbs fill what's left. With all three set (and no custom calories) the calories follow the macros.
+function macroSplit(kcal, autoProtein, p, kcalFixed){
+  const m = customMacros(p), fromMacros = !!(m.p && m.c && m.f && !kcalFixed);
+  if (fromMacros) kcal = Math.round((m.p * 4 + m.c * 4 + m.f * 9) / 10) * 10;
+  const protein = m.p || autoProtein, fat = m.f || Math.round(kcal * 0.28 / 9);
+  const carbs = m.c || Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
+  const macroKcal = protein * 4 + carbs * 4 + fat * 9;
+  return {kcal, protein, proteinLo:Math.round(protein * 0.9), proteinHi:Math.round(protein * 1.1), fat, carbs, fromMacros,
+    any:!!(m.p || m.c || m.f), set:m, macroKcal, off: Math.abs(macroKcal - kcal) > kcal * 0.08 ? macroKcal - kcal : 0};
 }
 function targets(){
   const c = calcBody(S.profile);
-  if (c) return {calories:c.goal, protein_g:c.protein, protein_lo:c.proteinLo, protein_hi:c.proteinHi, carbs_g:c.carbs, fat_g:c.fat, set:true};
-  const k = num(S.profile.customKcal) >= 800 ? num(S.profile.customKcal) : 2200, pg = Math.round(k * 0.25 / 4);
-  return {calories:k, protein_g:pg, protein_lo:Math.round(pg * 0.9), protein_hi:Math.round(pg * 1.1), carbs_g:Math.round(k*0.47/4), fat_g:Math.round(k*0.28/9), set:false};
+  if (c) return {calories:c.goal, protein_g:c.protein, protein_lo:c.proteinLo, protein_hi:c.proteinHi, carbs_g:c.carbs, fat_g:c.fat, set:true, custom:c.cm_.set};
+  const fixed = num(S.profile.customKcal) >= 800, k = fixed ? num(S.profile.customKcal) : 2200;
+  const m = macroSplit(k, Math.round(k * 0.25 / 4), S.profile, fixed);
+  return {calories:m.kcal, protein_g:m.protein, protein_lo:m.proteinLo, protein_hi:m.proteinHi, carbs_g:m.carbs, fat_g:m.fat, set:fixed || m.fromMacros, custom:m.set};
 }
 function navyBF(p){
   const h = heightIn(p), n = num(p.neck), wa = num(p.waist), hip = num(p.hip);
@@ -891,10 +904,11 @@ function runSearch(){
 /* ---------- body ---------- */
 function fillBodyForm(){
   const p = S.profile;
-  S.draft = {sex:p.sex || '', age:p.age || '', ft:p.ft || '', inch:p.inch ?? '', weightLb:p.weightLb || '', activity:p.activity || 'light', goal:p.goal || 'maintain', customKcal:p.customKcal || '', neck:p.neck || '', waist:p.waist || '', hip:p.hip || '', sport:p.sport || 'none', trainingDays:p.trainingDays ?? 0};
+  S.draft = {sex:p.sex || '', age:p.age || '', ft:p.ft || '', inch:p.inch ?? '', weightLb:p.weightLb || '', activity:p.activity || 'light', goal:p.goal || 'maintain', customKcal:p.customKcal || '', customProtein:p.customProtein || '', customCarbs:p.customCarbs || '', customFat:p.customFat || '', customWaterOz:p.customWaterOz || '', neck:p.neck || '', waist:p.waist || '', hip:p.hip || '', sport:p.sport || 'none', trainingDays:p.trainingDays ?? 0};
   const d = S.draft;
   $('#b-age').value = d.age; $('#b-ft').value = d.ft; $('#b-in').value = d.inch; $('#b-wt').value = d.weightLb;
   $('#b-act').value = d.activity; $('#b-goal').value = d.goal; $('#b-kcal').value = d.customKcal;
+  $('#b-cp').value = d.customProtein; $('#b-cc').value = d.customCarbs; $('#b-cf').value = d.customFat; $('#b-water').value = d.customWaterOz;
   $('#b-neck').value = d.neck; $('#b-waist').value = d.waist; $('#b-hip').value = d.hip;
   $('#b-sport').value = d.sport; $('#b-days').value = String(d.trainingDays || 0);
   $('#set-wrapped').checked = wrappedOn();
@@ -906,6 +920,7 @@ function readForm(){
   const d = S.draft;
   d.age = $('#b-age').value; d.ft = $('#b-ft').value; d.inch = $('#b-in').value; d.weightLb = $('#b-wt').value;
   d.activity = $('#b-act').value; d.goal = $('#b-goal').value; d.customKcal = $('#b-kcal').value;
+  d.customProtein = $('#b-cp').value; d.customCarbs = $('#b-cc').value; d.customFat = $('#b-cf').value; d.customWaterOz = $('#b-water').value;
   d.neck = $('#b-neck').value; d.waist = $('#b-waist').value; d.hip = $('#b-hip').value;
   d.sport = $('#b-sport').value; d.trainingDays = Number($('#b-days').value) || 0;
 }
@@ -950,15 +965,17 @@ function renderBody(){
   $('#b-save').textContent = S.dirty ? 'Save stats' : 'Saved'; $('#b-save').disabled = !S.dirty;
   if (!c) { el.innerHTML = `<div class="empty"><b>Add your stats</b><p>Sex, age, height and weight give you BMI, a daily calorie goal and macro targets for the Today screen.</p></div>`; }
   else {
-    const age = num(d.age), navy = navyBF(d), B = BF_BANDS[d.sex] || BF_BANDS.male, w = num(d.weightLb);
+    const age = num(d.age), navy = navyBF(d), B = BF_BANDS[d.sex] || BF_BANDS.male, w = num(d.weightLb), cs = c.cm_.set;
     el.innerHTML = `<div class="card sec"><h3 class="h">BMI</h3>
         <div class="tum-sum">${bmiGauge(c.bmi)}<p class="kcal-line"><b class="kcal-big tnum">${c.bmi.toFixed(1)}</b><span class="pill">${bmiCat(c.bmi)}</span></p></div>
         <p class="fine">BMI only uses height and weight, so muscular builds can read high. ${age && age < 20 ? 'Under age 20, doctors read BMI against age-and-sex percentile charts, so treat these adult categories as a rough guide.' : 'The tape-measure body fat below says more about composition.'}</p></div>
       <div class="card sec"><h3 class="h">Daily targets</h3>
         <div class="kv tnum"><div><span>Burn at rest (BMR)</span><b>${int(c.bmr)}</b></div><div><span>Burn with activity</span><b>${int(c.tdee)}</b></div></div>
         <p class="kcal-line" style="justify-content:flex-start"><b class="kcal-big tnum">${int(c.goal)}</b><span class="kcal-lbl">kcal a day${c.custom ? ' (custom)' : ''}</span></p>
-        <div class="mtargets tnum"><div style="--c:var(--protein-bg)"><span>Protein</span><b>${c.protein} g</b><small>${c.proteinLo}–${c.proteinHi} g range</small></div><div style="--c:var(--carbs-bg)"><span>Carbs</span><b>${c.carbs} g</b></div><div style="--c:var(--fat-bg)"><span>Fat</span><b>${c.fat} g</b></div></div>
-        <p class="fine">${c.floorHit ? 'The goal is held at a minimum so the deficit stays safe. ' : ''}Mifflin-St Jeor formula. Protein is 1 g per pound of body weight; anywhere within 10% of that counts as on target. Fat is 28% of calories and carbs fill the rest.</p></div>
+        <div class="mtargets tnum"><div style="--c:var(--protein-bg)"><span>Protein${cs.p ? ' (custom)' : ''}</span><b>${c.protein} g</b><small>${c.proteinLo}–${c.proteinHi} g range</small></div><div style="--c:var(--carbs-bg)"><span>Carbs${cs.c ? ' (custom)' : ''}</span><b>${c.carbs} g</b></div><div style="--c:var(--fat-bg)"><span>Fat${cs.f ? ' (custom)' : ''}</span><b>${c.fat} g</b></div></div>
+        <div class="kv tnum"><div><span>Water${num(d.customWaterOz) > 0 ? ' (custom)' : ''}</span><b>${int(waterGoal({weightLb:w, sex:d.sex, customOz:num(d.customWaterOz)}).base)} oz</b></div></div>
+        ${c.cm_.off ? `<p class="fine warn">Your macros add up to about ${int(c.cm_.macroKcal)} kcal, ${int(Math.abs(c.cm_.off))} ${c.cm_.off > 0 ? 'more' : 'less'} than your calorie goal. Clear custom calories to let them follow your macros, or adjust a macro.</p>` : ''}
+        <p class="fine">${c.floorHit ? 'The goal is held at a minimum so the deficit stays safe. ' : ''}${c.cm_.fromMacros ? 'Calories come from your custom macros. ' : 'Mifflin-St Jeor formula. '}${cs.p ? 'Protein is your custom goal' : 'Protein is 1 g per pound of body weight'}; anywhere within 10% of that counts as on target. ${cs.f ? 'Fat is your custom goal' : 'Fat is 28% of calories'}${cs.c ? ' and carbs are your custom goal.' : ' and carbs fill the rest.'} Water is ${num(d.customWaterOz) > 0 ? 'your custom goal' : 'half your body weight in ounces'}, plus extra on practice days. Set your own goals under Custom goals above.</p></div>
 `;
   }
   renderBodyPhoto();
@@ -970,7 +987,7 @@ function saveStats(){
   readForm();
   const d = S.draft, c = calcBody(d), navy = navyBF(d);
   const p = Object.assign({}, S.profile, {sex:d.sex, age:num(d.age) || '', ft:num(d.ft) || '', inch:d.inch === '' ? '' : Number(d.inch) || 0, weightLb:num(d.weightLb) || '',
-    activity:d.activity, goal:d.goal, customKcal:num(d.customKcal) || '', neck:num(d.neck) || '', waist:num(d.waist) || '', hip:num(d.hip) || '', sport:d.sport || 'none', trainingDays:d.trainingDays || 0});
+    activity:d.activity, goal:d.goal, customKcal:num(d.customKcal) || '', customProtein:num(d.customProtein) > 0 ? Math.round(num(d.customProtein)) : '', customCarbs:num(d.customCarbs) > 0 ? Math.round(num(d.customCarbs)) : '', customFat:num(d.customFat) > 0 ? Math.round(num(d.customFat)) : '', customWaterOz:num(d.customWaterOz) > 0 ? Math.round(num(d.customWaterOz)) : '', neck:num(d.neck) || '', waist:num(d.waist) || '', hip:num(d.hip) || '', sport:d.sport || 'none', trainingDays:d.trainingDays || 0});
   if (c) {
     const today = dayKey(), list = (p.checkins || []).filter(x => x.date !== today);
     const prev = (p.checkins || []).find(x => x.date === today);
@@ -1268,7 +1285,7 @@ function renderPantry(){
   $('#pan-goal-line').textContent = `${int(g.calories)} kcal · P ${int(g.protein_g)} g a day`;
   for (const [id, k] of [['g-kcal','calories'],['g-p','protein_g'],['g-c','carbs_g'],['g-f','fat_g']]) { const el = $('#' + id); if (document.activeElement !== el) el.value = Math.round(g[k]); }
   const tg = targets();
-  $('#g-hint').textContent = tg.set ? `Daily totals. Your protein range is ${tg.protein_lo}–${tg.protein_hi} g (1 g per pound of body weight, give or take 10%).` : 'Daily totals. Add your stats in Me for personal targets.';
+  $('#g-hint').textContent = tg.set ? `Daily totals. Your protein range is ${tg.protein_lo}–${tg.protein_hi} g (${tg.custom?.p ? 'your custom goal' : '1 g per pound of body weight'}, give or take 10%).` : 'Daily totals. Add your stats in Me for personal targets.';
   const di = $('#diet-in'); if (document.activeElement !== di) di.value = S.profile.dietText || '';
   renderDietSum();
   renderIdeas();
@@ -1463,7 +1480,7 @@ const drankOz = date => (S.days[date]?.water || []).reduce((a, x) => a + num(x.o
 function sweatOf(day){ const w = day?.weights || {}, pr = day?.practice || {}; return num(w.pre) && num(w.post) ? Math.max(0, num(w.pre) - num(w.post) + num(pr.fluidsOz) / 16) : 0; }
 function waterTarget(date){
   const day = S.days[date];
-  return waterGoal({weightLb: num(S.profile.weightLb) || num(day?.weights?.morning), sex: S.profile.sex, practiceMin: num(day?.practice?.minutes), sweatLossLb: sweatOf(day)});
+  return waterGoal({weightLb: num(S.profile.weightLb) || num(day?.weights?.morning), sex: S.profile.sex, customOz: num(S.profile.customWaterOz), practiceMin: num(day?.practice?.minutes), sweatLossLb: sweatOf(day)});
 }
 const containers = kind => S.containers.filter(c => !kind || c.kind === kind);
 // Drinks logged as food also count toward water. A drink is something named like one that is mostly water, or
@@ -1523,7 +1540,7 @@ function renderWater(){
     <div class="chips">${[8, 12, 16, 20, 32].map(oz => `<button type="button" class="chip" data-action="water-add" data-oz="${oz}">+${oz} oz</button>`).join('')}</div>
     <div class="fix-row"><div class="unit"><input type="number" id="water-custom" inputmode="decimal" min="0" step="any" placeholder="Other amount" aria-label="Other amount in ounces"><em>oz</em></div><button type="button" class="btn ghost sm" data-action="water-custom">Add</button></div>
     ${wbPanelHTML()}
-    <p class="fine">${last ? `Last: ${dec(last.oz)} oz at ${esc(timeOf(last.t))}${last.src ? ' (' + esc(last.src) + ')' : ''} · <button type="button" class="linkbtn" data-action="water-undo">Undo</button><br>` : ''}Goal is half your body weight in ounces, plus extra on practice days. Food added about ${int(foodOz)} oz of water on top.${bottles.length ? '' : ' Save your bottles under Kitchen → Containers to log one with a photo or one tap.'}</p>`;
+    <p class="fine">${last ? `Last: ${dec(last.oz)} oz at ${esc(timeOf(last.t))}${last.src ? ' (' + esc(last.src) + ')' : ''} · <button type="button" class="linkbtn" data-action="water-undo">Undo</button><br>` : ''}${g.custom ? 'Goal is the one you set in Me' : 'Goal is half your body weight in ounces'}, plus extra on practice days. Food added about ${int(foodOz)} oz of water on top.${bottles.length ? '' : ' Save your bottles under Kitchen → Containers to log one with a photo or one tap.'}</p>`;
   const slot = el.querySelector('#glass');
   if (glass) slot.append(glass); else slot.innerHTML = glassHTML();
   updateGlass(slot.firstElementChild, list.map((x, i) => ({oz:x.oz, time:timeOf(x.t), sel:S.wSel === date + ':' + i})), g.goal);
@@ -3364,7 +3381,7 @@ function renderMeHome(){
   $('#me-home').innerHTML = `<div class="plan-card"><div class="sec-head"><h2 class="h">Daily plan</h2><button type="button" class="linkbtn" data-action="me-page" data-bpage="stats">Edit</button></div>
       <p class="kcal-line"><b class="kcal-big tnum">${int(g.calories)}</b><span class="kcal-lbl">kcal a day${g.set ? '' : ', a starting guess'}</span></p>
       <div class="mtargets tnum"><div style="--c:var(--protein-bg)"><span>Protein</span><b>${int(g.protein_g)} g</b></div><div style="--c:var(--carbs-bg)"><span>Carbs</span><b>${int(g.carbs_g)} g</b></div><div style="--c:var(--fat-bg)"><span>Fat</span><b>${int(g.fat_g)} g</b></div></div>
-      <p class="fine">${g.set ? 'Worked out from your stats, activity and goal.' : 'Add your age, height and weight for a goal worked out for you.'}</p></div>
+      <p class="fine">Water: ${int(waterTarget(dayKey()).base)} oz a day${num(S.profile.customWaterOz) > 0 ? ' (custom)' : ''}.<br>${(g.custom?.p || g.custom?.c || g.custom?.f) ? 'Includes macro goals you set yourself. ' : ''}${g.set ? 'Worked out from your stats, activity and goal.' : 'Add your age, height and weight for a goal worked out for you.'} Tap Edit to set your own calorie, macro or water goals.</p></div>
     <div class="sec"><h2 class="h">Sport</h2>
       ${sw('set-sport', sportOn(), 'I play a sport', sportOn() ? `${esc(sp?.label || 'Sport')}: weigh-ins, practice and check-ins show on Today.` : 'Adds weigh-ins, practice, check-ins and practice-day water to Today, and a safe pace for a weight class.')}
       ${sportOn() ? MROW('sp-go', 'Sport setup', 'Sport, weight class, weigh-ins and check-in questions', 'data-v="setup"') : ''}</div>
@@ -3373,7 +3390,7 @@ function renderMeHome(){
       ${sw('set-trendtoday', st.trendToday, 'Weight trend on Today', 'Four weeks of morning weights with a 7-day average, under your day.')}
       ${sw('set-keyntoday', st.keynToday, 'Key nutrients on Today', 'Fiber, sodium, potassium and sugars under your day. They’re always in Day details.')}</div>
     <div class="sec"><h2 class="h">Body</h2>
-      ${MROW('me-page', 'Your stats', 'Age, height, weight, activity and goal', 'data-bpage="stats"')}
+      ${MROW('me-page', 'Your stats', 'Age, height, weight, activity and custom goals', 'data-bpage="stats"')}
       ${MROW('me-page', 'Body-fat estimate', S.profile.lastBody ? `${Math.round(S.profile.lastBody.pct)}% on ${esc(shortDay(S.profile.lastBody.date))}` : 'Photo check, tape measure and BMI', 'data-bpage="body"')}
       ${MROW('me-page', 'Water-weight factors', 'Creatine and cycle', 'data-bpage="body" data-scroll="ww-factors"')}</div>
     <div class="sec"><h2 class="h">App</h2>

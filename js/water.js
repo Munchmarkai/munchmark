@@ -11,11 +11,13 @@ export const keyOf = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(
 export const addDays = (k, n) => { const [y, m, d] = k.split('-').map(Number); return keyOf(new Date(y, m - 1, d + n)); };
 
 // plain-water goal in fl oz: half your body weight in ounces, plus practice sweat
-export function waterGoal({weightLb, sex, practiceMin = 0, sweatLossLb = 0}){
+// customOz: a daily goal the person set themselves, used in place of the body-weight rule
+export function waterGoal({weightLb, sex, customOz = 0, practiceMin = 0, sweatLossLb = 0}){
+  const custom = customOz > 0;
   let base = weightLb ? Math.round(weightLb * 0.5) : (sex === 'female' ? 72 : 96);
-  base = Math.max(56, Math.min(160, base));
+  base = custom ? Math.max(8, Math.min(400, Math.round(customOz))) : Math.max(56, Math.min(160, base));
   const extra = sweatLossLb > 0 ? Math.round(sweatLossLb * 20) : Math.round(practiceMin / 30 * 12);
-  return {goal: base + extra, base, extra};
+  return {goal: base + extra, base, extra, custom};
 }
 
 // one day's raw signals; totals come from the app (food), the rest from the day record

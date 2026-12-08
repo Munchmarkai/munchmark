@@ -349,7 +349,7 @@
           <select id="b-days"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></div>
       </div>
       <details class="alln" open>
-        <summary>Tape measurements &amp; custom goal <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <summary>Tape measurements <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></summary>
         <div class="pad">
           <p class="fine">Neck and waist (plus hips for women) give a body-fat estimate from the U.S. Navy tape formula. Measure the waist at the navel, relaxed, and the neck just below the Adam's apple.</p>
           <div class="grid3">
@@ -357,7 +357,19 @@
             <div class="field"><label for="b-waist">Waist</label><div class="unit"><input type="number" id="b-waist" inputmode="decimal" step="0.25" placeholder="32"><em>in</em></div></div>
             <div class="field" id="hip-field"><label for="b-hip">Hips</label><div class="unit"><input type="number" id="b-hip" inputmode="decimal" step="0.25" placeholder="38"><em>in</em></div></div>
           </div>
-          <div class="field"><label for="b-kcal">Custom daily calories <span class="hint">(blank uses the calculated goal)</span></label><div class="unit"><input type="number" id="b-kcal" inputmode="numeric" step="10" placeholder="Auto"><em>kcal</em></div></div>
+        </div>
+      </details>
+      <details class="alln" open>
+        <summary>Custom goals <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div class="pad">
+          <p class="fine">Leave any box blank to use the goal worked out for you. Set a macro and the others adjust around it; set all three and your calories follow from them.</p>
+          <div class="field"><label for="b-kcal">Daily calories</label><div class="unit"><input type="number" id="b-kcal" inputmode="numeric" step="10" min="800" placeholder="Auto"><em>kcal</em></div></div>
+          <div class="grid3">
+            <div class="field"><label for="b-cp">Protein</label><div class="unit"><input type="number" id="b-cp" inputmode="numeric" step="1" min="0" placeholder="Auto"><em>g</em></div></div>
+            <div class="field"><label for="b-cc">Carbs</label><div class="unit"><input type="number" id="b-cc" inputmode="numeric" step="1" min="0" placeholder="Auto"><em>g</em></div></div>
+            <div class="field"><label for="b-cf">Fat</label><div class="unit"><input type="number" id="b-cf" inputmode="numeric" step="1" min="0" placeholder="Auto"><em>g</em></div></div>
+          </div>
+          <div class="field"><label for="b-water">Daily water <span class="hint">(practice days still add extra)</span></label><div class="unit"><input type="number" id="b-water" inputmode="numeric" step="1" min="0" placeholder="Auto"><em>oz</em></div></div>
         </div>
       </details>
       <button type="button" class="btn primary" id="b-save" data-action="body-save">Save stats</button>
