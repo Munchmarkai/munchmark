@@ -559,7 +559,7 @@ function renderPhoto(){
   const restLink = S.photo && !S.rest.chain && !S.rest.ask && !S.rest.open ? '<p class="fine"><button type="button" class="linkbtn" data-action="rest-open">From a restaurant? Pick it for its menu</button></p>' : '';
   // when Gemini already named the restaurant items, the chain's USDA menu is a fallback, so it folds away
   const restHTML2 = gmHas && rHTML && S.rest.chain ? `<details class="help"><summary>More from the ${esc(CHAIN_BY[S.rest.chain].name)} menu (USDA numbers)</summary>${rHTML}</details>` : rHTML;
-  if (!r.results || r.busy) { $('#rec-results').innerHTML = gmHTML + restHTML2 + pkHTML + recNote + (p && !pk.busy ? restLink : ''); return; }
+  if (!r.results || r.busy || gemFirst()) { $('#rec-results').innerHTML = gmHTML + restHTML2 + pkHTML + recNote + (p && !pk.busy ? restLink : ''); return; }
   const unsure = r.results[0].p < 0.3;
   const clipHTML = `<div class="sec"><div class="sec-head"><h2 class="h">${gmHas ? 'On-device guesses' : unsure ? 'Best guesses' : 'Looks like'}</h2><button type="button" class="linkbtn" data-action="mode" data-mode="type">Not here? Type it</button></div>
     ${pkItems.length ? '<p class="fine">Not packaged? These are the closest dishes.</p>' : unsure ? '<p class="fine">Not sure about this one. Pick the closest match, or type it in.</p>' : ''}
@@ -659,7 +659,7 @@ async function downloadRecognizer(){
   }
 }
 async function classifyPhoto(){
-  if (!S.photo || S.rec.state !== 'ready') return;
+  if (!S.photo || S.rec.state !== 'ready' || gemFirst()) return;
   S.rec.busy = true; S.rec.results = null; renderPhoto();
   try {
     const r = await recognizer();
@@ -697,8 +697,8 @@ async function setPhoto(file){
     S.rest = {chain:null, src:'', ask:null, manual:null, no:false, filter:''};
     S.gm.photo = sharedAsk() ? {ph:p, consent:true} : choiceAsk() ? {ph:p, choice:true} : null;
     renderPhoto();
+    if (gemFirst()) { if (gemOn()) geminiPhoto(); return; }
     runPackaged();
-    if (gemOn()) geminiPhoto();
     if (S.rec.state === 'ready') classifyPhoto();
   } catch { toast('Couldn’t open that photo. Try a JPEG or PNG.'); }
 }
@@ -840,10 +840,12 @@ async function typeAdd(){
   const text = $('#type-in').value.trim(), msg = $('#type-msg');
   if (!text) { $('#type-in').focus(); return; }
   const items = [], missing = [], online = [], ask = [], loose = [];   // ask: what Gemini gets when the app can't find it
-  const gem = gemOn() || sharedAsk();
+  const gem = gemFirst();
   for (const chunk of text.split(/[;\n,]+/).map(x => x.trim()).filter(Boolean)){
     const pt = pantryTagged(chunk);
     if (pt != null) { const it = pantryItemFor(pt); if (it) items.push(it); else missing.push(`${pt} (not in your pantry)`); continue; }
+    // with Gemini, only the person's own saved foods stay local; everything else is Gemini's to read
+    if (gem) { const mine = myFoodFor(chunk); if (mine) items.push(mine); else ask.push(chunk); continue; }
     const chainHere = detectChain(chunk);
     if (!chainHere) { const mineAll = myFoodFor(chunk); if (mineAll) { items.push(mineAll); continue; } }
     if (!chainHere && brandOf(chunk)) { if (navigator.onLine) { online.push({seg:chunk, brand:true}); continue; } }
@@ -860,7 +862,7 @@ async function typeAdd(){
   }
   const show = () => {
     msg.hidden = !missing.length && !ask.length; msg.className = missing.length ? 'err' : 'notice';
-    msg.textContent = [missing.length ? `Couldn’t find: ${missing.join(', ')}. Try the search below, or search online.` : '', ask.length ? `Not in the app’s list: ${ask.join(', ')}. Asked Gemini below.` : ''].filter(Boolean).join(' ');
+    msg.textContent = [missing.length ? `Couldn’t find: ${missing.join(', ')}. Try the search below, or search online.` : '', ask.length ? `Asked Gemini about: ${ask.join(', ')}.` : ''].filter(Boolean).join(' ');
   };
   show();
   if (items.length) { addToPlate(items); $('#type-in').value = ''; }
@@ -1074,7 +1076,7 @@ function renderBodyPhoto(){
   out.innerHTML = `${rec}
     <p class="fine">${b.photo ? 'Compare your photo with these and tap the closest match.' : 'Take a photo, or tap the description that fits you best.'}${sug >= 0 ? ' The recognizer’s suggestion is marked; it’s a rough guess, so trust your eyes.' : ''}</p>
     <ul class="levels">${L.map(([v, cue], i) => `<li><button type="button" data-action="bf-level" data-i="${i}" aria-pressed="${b.level === i}"><b>${i === L.length - 1 ? v + '%+' : '~' + v + '%'}</b><span>${i === sug ? '<em>Suggested from your photo</em><br>' : ''}${esc(cue)}</span></button></li>`).join('')}</ul>
-    ${res ? `<div class="card sec"><div class="sec-head"><h3 class="h">Your body fat estimate</h3><span class="sub">rough</span></div>
+    ${res ? `<div class="card sec"><h3 class="h">Your body fat estimate</h3>
       <p class="kcal-line" style="justify-content:flex-start;flex-wrap:wrap"><b class="kcal-big tnum">${Math.round(res.v)}%</b><span class="kcal-lbl tnum">likely ${Math.round(res.low)}–${Math.round(res.high)}%</span><span class="pill">${bfCat(d.sex, res.v)}</span></p>
       <ul class="methods tnum">${res.est.map(e => `<li><span>${esc(e.name)}</span><span>${e.v.toFixed(1)}%</span></li>`).join('')}</ul>
       ${num(d.weightLb) ? `<div class="kv tnum"><div><span>Lean mass</span><b>${int(num(d.weightLb) * (1 - res.v / 100))} lb</b></div><div><span>Fat mass</span><b>${int(num(d.weightLb) * res.v / 100)} lb</b></div></div>` : ''}
@@ -1543,7 +1545,7 @@ function addWater(oz, opts = {}){
   if (!(oz > 0 && oz < 400)) { toast('Enter an amount in ounces'); return false; }
   const d = dayOf(date); S.wSel = null; (d.water ||= []).push({t:new Date().toISOString(), oz, ...(opts.src ? {src:opts.src} : {})});
   saveDay(date); store.persist();
-  refreshDay(); if (!$('#log-sheet').hidden && S.logStep === 'water') renderLogSheet();
+  refreshDay(); if (!$('#log-sheet').hidden && S.logStep === 'water') { const n = $('#log-body .sheet-note'); if (n) n.innerHTML = `<b>${dec(drankOz(date))}</b> of ${int(waterTarget(date).goal)} oz so far`; }
   toast(`Logged ${dec(oz)} oz of water${opts.src ? ' · ' + opts.src : ''}`);
   return true;
 }
@@ -2879,6 +2881,9 @@ const gemAuth = () => gemKey() ? {key:gemKey()} : {proxy:GEMINI_PROXY, license:p
 const sharedAsk = () => gemMode() === 'plus' && settings().gemShared == null && navigator.onLine;
 const gemOn = () => navigator.onLine && (gemMode() === 'key' || (gemMode() === 'plus' && settings().gemShared === true));
 // free users pick once: the free on-device recognizer, or Gemini with Plus
+// Plus (or the person's own key): photos and typed food go to Gemini only, never the on-device recognizer or the
+// app's own word matching. Before the one-time OK, Gemini asks first; offline, or after "Keep on-device", the free path runs.
+const gemFirst = () => gemOn() || sharedAsk();
 const choiceAsk = () => !gemMode() && plusOffered() && settings().aiChoice == null && navigator.onLine;
 const SRC_WORD = {label:'read from the label', official:'published numbers', menu:'calories from the menu', estimate:'estimate'};
 const SRC_TAG = {label:'Label', official:'Published', menu:'Menu', estimate:'Estimate'};
@@ -3273,19 +3278,17 @@ function recentFoods(n){
 }
 const BARCODE_SVG = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="10" width="36" height="28" rx="4" fill="#fff" stroke="#16201A" stroke-width="3"/><path d="M13 16v16M18 16v16M22 16v16M27 16v16M33 16v16M36 16v16" stroke="#16201A" stroke-width="2.6" stroke-linecap="round"/><path d="M4 24h40" stroke="var(--red)" stroke-width="2.4" stroke-linecap="round"/></svg>';
 const CAM_BIG = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 16h8l3.5-5h11L33 16h8v22H7z" fill="var(--yellow)" stroke="#16201A" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="26.5" r="7.5" fill="var(--blue-2)" stroke="#16201A" stroke-width="3"/><circle cx="21.5" cy="24" r="2" fill="#fff"/></svg>';
-// The + opens four choices first: Food, Water, Weight, Activity. Each steps to a short screen inside the sheet with a
-// way back to the four. Opening from an empty meal slot goes straight to Food; from a weigh-in slot, to Weight.
+// The + fans out four choices on an arc above it: Food, Water, Weight, Activity. Each opens a short step in the sheet,
+// whose back arrow returns to the fan. An empty meal slot goes straight to Food; a weigh-in slot, to Weight.
 const LOG_STEPS = [['food', 'Food', 'apple', 'A meal, a snack, a drink'], ['water', 'Water', 'drop', 'A glass or a bottle'], ['weight', 'Weight', 'sun', 'A weigh-in'], ['activity', 'Activity', 'shoe', 'Training or a check-in']];
 const BACK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>';
 function renderLogSheet(){
-  const date = S.viewDate, day = S.days[date] || {}, step = S.logStep || 'hub', w = day.weights?.morning || '';
-  const title = step === 'hub' ? 'Log' : LOG_STEPS.find(x => x[0] === step)[1];
-  const head = `<div class="sheet-head">${step === 'hub' ? '' : `<button type="button" class="iconbtn" data-action="log-step" data-step="hub" aria-label="Back to all four">${BACK_SVG}</button>`}<h2 id="log-title">${title}</h2>${date === dayKey() ? '<span class="sub">Today</span>' : `<span class="day-pill past">${esc(relDay(date))}</span>`}<button type="button" class="iconbtn" data-action="log-close" aria-label="Close">${X_SVG}</button></div>`;
+  const date = S.viewDate, day = S.days[date] || {}, step = S.logStep || 'food', w = day.weights?.morning || '';
+  const title = LOG_STEPS.find(x => x[0] === step)[1];
+  const head = `<div class="sheet-head"><button type="button" class="iconbtn" data-action="log-back" aria-label="Back to the four choices">${BACK_SVG}</button><h2 id="log-title">${title}</h2>${date === dayKey() ? '<span class="sub">Today</span>' : `<span class="day-pill past">${esc(relDay(date))}</span>`}<button type="button" class="iconbtn" data-action="log-close" aria-label="Close">${X_SVG}</button></div>`;
   const resume = S.plate.length ? `<button type="button" class="resume" data-action="log-go">Finish your plate: ${S.plate.length} item${S.plate.length === 1 ? '' : 's'} waiting ${CHEV}</button>` : '';
   let body;
-  if (step === 'hub') {
-    body = `${resume}<div class="log-hub">${LOG_STEPS.map(([k, l, p, d]) => `<button type="button" class="log-tile" data-action="log-step" data-step="${k}"><span class="lt-pic">${pic(p)}</span><b>${l}</b><small>${d}</small></button>`).join('')}</div>`;
-  } else if (step === 'food') {
+  if (step === 'food') {
     const recent = recentFoods(6);
     body = `<div class="chips" role="group" aria-label="Meal">${MEALS.map(([k, l]) => `<button type="button" class="chip" data-action="log-meal" data-meal="${k}" aria-pressed="${S.meal === k}">${l}</button>`).join('')}</div>
     ${resume}
@@ -3318,19 +3321,44 @@ function renderLogSheet(){
   }
   $('#log-body').innerHTML = head + `<div class="log-step" data-step="${step}">${body}</div>`;
 }
+// the fan: four bubbles on an arc around the + (its position is measured, so it follows the tab bar on any screen)
+const radialOpen = () => !$('#log-radial').hidden;
+function renderRadial(){
+  const plus = $('#tab-log').getBoundingClientRect(), cx = plus.left + plus.width / 2, cy = plus.top + plus.height / 2;
+  const r = Math.min(140, (innerWidth / 2 - 46) / Math.cos(Math.PI / 6)), past = S.viewDate !== dayKey();
+  const ring = $('#radial-ring'); ring.style.setProperty('--cx', cx + 'px'); ring.style.setProperty('--cy', cy + 'px');
+  ring.innerHTML = (S.plate.length ? `<button type="button" class="rb-note resume" data-action="log-go" style="--y:${-r - 104}px">Finish your plate: ${S.plate.length} item${S.plate.length === 1 ? '' : 's'} ${CHEV}</button>` : '')
+    + (past ? `<span class="rb-note day-pill past" style="--y:${-r - 62}px">Logging to ${esc(relDay(S.viewDate))}</span>` : '')
+    + LOG_STEPS.map(([k, l, p], i) => { const a = (150 - i * 40) * Math.PI / 180;
+      return `<button type="button" class="rb rb-${k}" role="menuitem" data-action="log-pick" data-step="${k}" style="--x:${(r * Math.cos(a)).toFixed(1)}px;--y:${(-r * Math.sin(a)).toFixed(1)}px;--i:${i}"><span class="rb-pic">${pic(p)}</span><b>${l}</b></button>`; }).join('')
+    + `<button type="button" class="rb-x" data-action="log-close" aria-label="Close">${X_SVG}</button>`;
+}
+function showRadial(){
+  renderRadial(); const el = $('#log-radial'); el.hidden = false; el.classList.remove('on');
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
+  document.body.classList.add('sheet-open'); $('#tab-log').setAttribute('aria-expanded', 'true');
+  setTimeout(() => $('#log-radial .rb')?.focus(), 60);
+}
+function hideRadial(){ const el = $('#log-radial'); el.hidden = true; el.classList.remove('on'); $('#tab-log').setAttribute('aria-expanded', 'false'); }
+function showSheet(step){
+  S.logStep = step; renderLogSheet(); $('#log-sheet').hidden = false; document.body.classList.add('sheet-open');
+  setTimeout(() => ($('#log-body .log-step input') || $('#log-body .log-step button'))?.focus(), 60);
+}
 function openLog(opts = {}){
   if (opts.meal) S.meal = opts.meal; else if (!S.plate.length && S.viewDate === dayKey()) S.meal = defaultMeal();
-  S.logStep = opts.meal ? 'food' : opts.focus === 'weight' ? 'weight' : opts.step || 'hub';
   settings().tipSeen = true; saveProfile(); showTip();
-  renderLogSheet(); $('#log-sheet').hidden = false; document.body.classList.add('sheet-open');
+  const step = opts.meal ? 'food' : opts.focus === 'weight' ? 'weight' : opts.step || null;
+  if (step) showSheet(step); else showRadial();
   pushEntry('sheet');
-  setTimeout(() => (opts.focus === 'weight' ? $('#log-wt') : $('#log-body .sheet-head .iconbtn'))?.focus(), 60);
 }
+// a choice in the fan, and back from a step to the fan: both stay on the one history entry the + made
+function pickLog(step){ hideRadial(); showSheet(step); }
+function logBack(){ $('#log-sheet').hidden = true; showRadial(); }
 // fromPop: the phone's back button already took the sheet's history entry. nav: a screen change follows, so the
 // entry is handed to it (setTab keeps it for a sub-screen, or drops it for a tab) instead of going back now.
 function closeLog(fromPop, nav){
-  if ($('#log-sheet').hidden) return;
-  $('#log-sheet').hidden = true; document.body.classList.remove('sheet-open');
+  if ($('#log-sheet').hidden && !radialOpen()) return;
+  $('#log-sheet').hidden = true; hideRadial(); document.body.classList.remove('sheet-open');
   if (fromPop || history.state?.mm !== 'sheet') return;
   if (nav) history.replaceState({mm:'sub'}, '');
   else { skipPop = true; hDepth = Math.max(0, hDepth - 1); history.back(); }
@@ -3458,7 +3486,7 @@ function renderMeHome(){
       ${sw('set-keyntoday', st.keynToday, 'Key nutrients open on Today', 'Opens More nutrition (fiber, sodium, potassium, sugars) without a tap. It’s always one tap away.')}</div>
     <div class="sec"><h2 class="h">Body</h2>
       ${MROW('me-page', 'Your stats', 'Age, height, weight, activity and custom goals', 'data-bpage="stats"')}
-      ${MROW('me-page', 'Body-fat estimate', S.profile.lastBody ? `${Math.round(S.profile.lastBody.pct)}% on ${esc(shortDay(S.profile.lastBody.date))}` : 'A rough estimate from a photo, tape or BMI', 'data-bpage="body"')}
+      ${MROW('me-page', 'Body-fat estimate', S.profile.lastBody ? `${Math.round(S.profile.lastBody.pct)}% on ${esc(shortDay(S.profile.lastBody.date))}` : 'Photo check, tape measure and BMI', 'data-bpage="body"')}
       ${MROW('me-page', 'Water-weight factors', 'Creatine and cycle', 'data-bpage="body" data-scroll="ww-factors"')}</div>
     <div class="sec"><h2 class="h">App</h2>
       ${MROW('me-page', 'Food recognition', ai, 'data-bpage="settings"')}
@@ -3554,7 +3582,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => ap
 window.addEventListener('popstate', () => {
   if (skipPop) { skipPop = false; return; }
   hDepth = Math.max(0, hDepth - 1);
-  if (!$('#log-sheet').hidden) { closeLog(true); return; }
+  if (!$('#log-sheet').hidden || radialOpen()) { closeLog(true); return; }
   goUp();
 });
 let toastT;
@@ -3569,9 +3597,10 @@ document.addEventListener('click', e => {
   switch (a) {
     case 'tab': closeLog(false, true); if (b.dataset.tab === 'body' && b.closest('.tabs')) S.bpage = 'home'; setTab(b.dataset.tab); break;
     // the Log sheet and the ways out of it
-    case 'log-open': openLog({meal:b.dataset.meal, focus:b.dataset.focus}); break;
+    case 'log-open': if (radialOpen()) closeLog(); else openLog({meal:b.dataset.meal, focus:b.dataset.focus}); break;
     case 'log-close': closeLog(); break;
-    case 'log-step': S.logStep = b.dataset.step; renderLogSheet(); setTimeout(() => ($('#log-body .log-step input:not([type=hidden])') || $(`#log-body [data-action="log-step"][data-step="${S.logStep === 'hub' ? '' : 'hub'}"]`) || $('#log-body .log-tile'))?.focus(), 30); break;
+    case 'log-pick': pickLog(b.dataset.step); break;
+    case 'log-back': logBack(); break;
     case 'log-meal': S.meal = b.dataset.meal; $$('#log-body [data-action="log-meal"]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.meal === S.meal))); break;
     case 'log-snap': goScan('photo'); $('#in-cam').click(); break;
     case 'log-gallery': goScan('photo'); $('#in-gal').click(); break;
@@ -3756,8 +3785,8 @@ document.addEventListener('click', e => {
     case 'gm-consent': {
       const yes = b.dataset.v === '1', ctx = b.dataset.ctx;
       settings().gemShared = yes; if (!yes) settings().aiChoice = 'device'; saveProfile(); renderGemStatus(); renderTypeExtra();
-      if (ctx === 'photo') { if (yes) geminiPhoto(true); else { S.gm.photo = null; renderPhoto(); } }
-      else if (ctx === 'type') { const q = S.gm.type?.q; S.gm.type = null; if (yes) geminiText(q); else renderTypeExtra(); }
+      if (ctx === 'photo') { if (yes) geminiPhoto(true); else { S.gm.photo = null; renderPhoto(); runPackaged(); classifyPhoto(); } }
+      else if (ctx === 'type') { const q = S.gm.type?.q; S.gm.type = null; if (yes) geminiText(q); else { renderTypeExtra(); if (q) { $('#type-in').value = q; typeAdd(); } } }
       else { renderMeals(); toast(yes ? 'Gemini is on. Tap Show ideas or snap the menu again.' : 'Keeping everything on this phone'); }
       break; }
     case 'ai-choose': {
@@ -3986,6 +4015,7 @@ document.addEventListener('change', e => {
   else if (t.dataset.pk) { t.checked ? S.pan.pkSel.add(t.dataset.pk) : S.pan.pkSel.delete(t.dataset.pk); renderDetect(); }
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && (radialOpen() || !$('#log-sheet').hidden)) { e.preventDefault(); closeLog(); $('#tab-log').focus(); return; }
   if (e.key !== 'Enter') return;
   if (e.target.id === 'bc-code') { e.preventDefault(); lookupBarcode(e.target.value); }
   else if (e.target.id === 'eo-q') { e.preventDefault(); eoGo(); }

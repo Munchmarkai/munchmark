@@ -390,8 +390,8 @@
     <div class="view" data-bpg="body" hidden>
     <div id="body-hero"></div>
     <div class="sec">
-      <div class="sec-head"><h2 class="h">Body-fat estimate</h2><span class="sub">rough estimate · just for fun</span></div>
-      <p class="fine">Optional. A photo check, tape measurements and BMI blend into one rough number. It’s a ballpark, not a measurement: a DEXA scan or a professional caliper test is far more accurate.</p>
+      <h2 class="h">Body-fat estimate</h2>
+      <p class="fine">Optional. A photo check, tape measurements and BMI blend into one estimate.</p>
       <div class="frame tall" id="bfframe">
         <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
         <img id="bfframe-img" alt="Your body photo" hidden>
@@ -491,12 +491,16 @@
   <div class="scrim" data-action="log-close"></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="log-title"><span class="grab" aria-hidden="true"></span><div id="log-body"></div></div>
 </div>
+<div class="radial" id="log-radial" hidden>
+  <div class="scrim" data-action="log-close"></div>
+  <div class="radial-ring" id="radial-ring" role="menu" aria-label="What to log"></div>
+</div>
 <div class="log-tip" id="log-tip" hidden><b>Everything starts here.</b> Food, water, a weigh-in or practice.</div>
 <nav class="tabs" aria-label="Sections">
   <div class="tabs-in">
     <button type="button" class="tab" data-action="tab" data-tab="today" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5"/><path d="M8.5 12.5h7M8.5 9h4M8.5 16h5.5"/></svg>Today</button>
     <button type="button" class="tab" data-action="tab" data-tab="week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 20V12M10 20V6M15 20v-9M20 20V9"/></svg>History</button>
-    <button type="button" class="tab-scan" id="tab-log" data-action="log-open" aria-label="Log food, water or a weigh-in" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button type="button" class="tab-scan" id="tab-log" data-action="log-open" aria-label="Log food, water, a weigh-in or activity" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <button type="button" class="tab" data-action="tab" data-tab="kitchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0z"/><path d="M8 7.5c0-1.2 1-1.6 1-2.8M12 7.5c0-1.2 1-1.6 1-2.8M16 7.5c0-1.2 1-1.6 1-2.8"/></svg>Foods</button>
     <button type="button" class="tab" data-action="tab" data-tab="body"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6"/></svg>Profile</button>
   </div>

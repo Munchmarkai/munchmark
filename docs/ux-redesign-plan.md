@@ -26,9 +26,14 @@ are needed for any phase below.
 1. **Today's Food / Water / Water weight tabs: removed.** Today is one scrolling dashboard, as the spec says. It
    isn't every old card stacked: each module is a short summary, and the full Water and Water-weight screens moved
    one tap below Today.
-2. **Log first screen: four-way choice** (Food, Water, Weight, Activity), as the spec says. An empty meal slot
-   still opens straight to Food, and a weigh-in slot straight to Weight, so the extra tap only happens from the +.
-3. **Body-fat photo: stays in Profile → Body**, labeled a rough estimate ("just for fun"), and shown nowhere else.
+2. **Log first screen: four-way choice** (Food, Water, Weight, Activity), shown as a **radial fan** of four bubbles
+   on an arc above the + (the + turns into a ×). An empty meal slot still opens straight to Food, and a weigh-in
+   slot straight to Weight, so the extra tap only happens from the +.
+3. **Body-fat photo: stays in Profile → Body**, with its existing wording, and shown nowhere else.
+4. **Gemini first for paying users.** With Munchmark Plus (or the person's own Gemini key), food photos and typed
+   food go to Gemini only: the on-device recognizer, the package-photo reader and the app's own word matching don't
+   run. The person's own saved foods and `@pantry` items still fill in locally. Offline, or after "Keep on-device"
+   at the one-time Gemini OK, the free path runs. The Barcode scanner and the food search list are unchanged.
 
 No spec item conflicts with a technical constraint. The app is plain HTML, CSS and JavaScript with data stored on
 the phone, so every change is in `index.html`, `css/app.css` and `js/app.js`.
@@ -69,8 +74,9 @@ the phone, so every change is in `index.html`, `css/app.css` and `js/app.js`.
 - [ ] Reorder or hide modules from Profile (acceptance test below). Planned with Phase 5's Profile work.
 
 ### Phase 3: Logging (done on this branch)
-- [x] The + opens four tiles first: Food, Water, Weight, Activity, using the app's own drawings. Each opens a short
-      step inside the sheet, with a back arrow to the four. The phone's back button closes the sheet.
+- [x] The + fans out four bubbles on an arc (Food, Water, Weight, Activity, using the app's own drawings), and turns
+      into a × to close. Each opens a short step in the sheet, whose back arrow returns to the fan. A past day shows
+      "Logging to …" above the fan. The phone's back button and Escape close it.
 - [x] **Food:** meal chips, type it, **Snap it** and **Barcode** side by side, Again, and saved meals/pantry. Nutrition
       label and From gallery sit under "More ways".
 - [x] **Water:** saved bottles, +8 to +32 oz, any other amount, and a running total; it stays open for several drinks.

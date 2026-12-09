@@ -1225,16 +1225,8 @@ body.welcome .tabs,body.welcome .top{display:none}
 .hero #next-note:empty{display:none}
 #view-water .subhead,#view-ww .subhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 
-/* ---------- the + sheet: four choices, then one short step ---------- */
+/* ---------- the + sheet: one short step for the choice made in the fan ---------- */
 .log-step{display:flex;flex-direction:column;gap:14px}
-.log-hub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.log-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:132px;padding:14px;background:var(--surface);color:var(--ink);border:2px solid var(--stroke);border-radius:var(--wob);box-shadow:var(--shadow);font:inherit;text-align:left}
-.log-tile:nth-child(1){background:var(--yellow);color:var(--pop-ink)}
-.log-tile:active{transform:translate(2px,3px);box-shadow:none}
-.lt-pic{width:52px;height:52px;padding:5px;margin-bottom:4px;border-radius:50% 46% 52% 48%;background:var(--paper);border:2px solid var(--stroke)}
-.lt-pic svg{width:100%;height:100%}
-.log-tile b{font-family:var(--f-display);font-weight:800;font-stretch:118%;font-size:20px;line-height:1.1}
-.log-tile small{font-size:12.5px;opacity:.8}
 .snap-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .snap-two .snap{grid-template-columns:1fr;gap:8px;padding:12px;align-items:start}
 .snap-two .snap-pic{width:50px;height:50px;padding:5px}
@@ -1254,3 +1246,30 @@ body.welcome .tabs,body.welcome .top{display:none}
 .src-tag.est{background:color-mix(in oklab,var(--orange) 30%,var(--surface))}
 .plate-nf .nf{margin-top:10px}
 .nedit .alt{margin:8px 0}
+
+/* ---------- the + fan: four bubbles on an arc above the + ---------- */
+.radial{position:fixed;inset:0;z-index:25}
+.radial .scrim{opacity:0;transition:opacity .2s}
+.radial.on .scrim{opacity:1}
+.radial-ring{position:absolute;inset:0;pointer-events:none}
+.radial-ring > *{pointer-events:auto}
+.rb,.rb-x,.rb-note{position:absolute;left:var(--cx);top:var(--cy)}
+.rb{display:flex;flex-direction:column;align-items:center;gap:4px;width:92px;padding:0;background:none;border:0;color:#fff;font:inherit;
+  transform:translate(-50%,-50%) translate(0,0) scale(.3);opacity:0;transition:transform .32s cubic-bezier(.2,1.4,.4,1),opacity .2s;transition-delay:calc(var(--i) * 35ms)}
+.radial.on .rb{transform:translate(-50%,-50%) translate(var(--x),var(--y)) scale(1);opacity:1}
+.rb-pic{width:66px;height:66px;padding:8px;border-radius:50% 46% 52% 48%;background:var(--paper);border:2.5px solid var(--stroke);box-shadow:2px 3px 0 var(--stroke)}
+.rb-pic svg{width:100%;height:100%}
+.rb-food .rb-pic{background:var(--yellow)}
+.rb b{font-family:var(--f-display);font-weight:800;font-stretch:112%;font-size:15px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.rb:active .rb-pic{transform:translate(2px,3px);box-shadow:none}
+.rb:focus-visible{outline:none}
+.rb:focus-visible .rb-pic{outline:3px solid #fff;outline-offset:3px}
+.rb-x{width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;display:grid;place-items:center;background:var(--yellow);color:var(--pop-ink);border:2px solid var(--stroke);box-shadow:2px 3px 0 var(--stroke);transform:rotate(-90deg);transition:transform .25s}
+.radial.on .rb-x{transform:rotate(0)}
+.rb-x svg{width:26px;height:26px}
+.rb-note{transform:translate(-50%,var(--y));white-space:nowrap;opacity:0;transition:opacity .2s .1s}
+.rb-note.resume{width:auto;max-width:calc(100vw - 32px)}
+.radial.on .rb-note{opacity:1}
+@media (prefers-reduced-motion: reduce){.rb,.rb-x,.radial .scrim,.rb-note{transition:none}}
+.radial .scrim{background:rgba(10,16,12,.6)}
+.rb b{text-shadow:none;color:var(--ink);background:var(--surface);border:2px solid var(--stroke);border-radius:999px;padding:1px 10px;font-size:14px}
