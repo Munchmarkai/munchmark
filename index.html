@@ -208,13 +208,19 @@
       <div class="daynav-label"><b id="hist-title">This week</b><span id="hist-sub"></span></div>
       <button type="button" class="iconbtn" id="hist-next" data-action="hist-next" aria-label="Later"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
     </div>
-    <div class="chips" id="hist-filters" role="group" aria-label="Show"></div>
+    <div class="seg hist-metric" id="hist-metric" role="tablist" aria-label="What to look at"></div>
     <div id="hist-charts" class="view"></div>
     <div id="hist-recap" class="sec">
       <div class="sec-head"><h2 class="h" id="recap-h">Your week</h2></div>
       <div id="wk-body" class="view"></div>
     </div>
     <div id="wk-list" class="sec"></div>
+  </section>
+
+  <!-- COMPARE WEEKS (from History) -->
+  <section class="view" id="view-compare" aria-label="Compare weeks" hidden>
+    <div class="subhead"><button type="button" class="backbtn" data-action="go-up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>History</button></div>
+    <div id="compare-body" class="view"></div>
   </section>
 
   <!-- MEALS -->

@@ -18,14 +18,15 @@ function verdict(v, goal){
   return 'right on your goal';
 }
 
-function slides(s){
+// A short recap by default: the cover, calories, macros, next week's tips and the end. full adds every slide.
+function slides(s, full = false){
   const T = s.target, a = s.avg, out = [];
-  out.push({theme:'green', html:`${rings('d1')}
+  out.push({theme:'green', hi:true, html:`${rings('d1')}
     <p class="wr-eyebrow wr-in">Your week, wrapped</p>
     <h2 class="wr-huge wr-in">${esc(range(s))}</h2>
     <p class="wr-sub wr-in">${s.loggedDays} day${s.loggedDays === 1 ? '' : 's'} logged · ${s.entries} meal${s.entries === 1 ? '' : 's'}</p>`});
   const top = Math.max(T.calories * 1.2, ...s.days.map(d => d.t[0]), 1);
-  out.push({theme:'amber', html:`${rings('d2')}
+  out.push({theme:'amber', hi:true, html:`${rings('d2')}
     <p class="wr-eyebrow wr-in">On average you ate</p>
     <p class="wr-big wr-in" data-count="${Math.round(a[0])}">${int(a[0])}</p>
     <p class="wr-sub wr-in">calories a day, ${esc(verdict(a[0], T.calories))}</p>
@@ -45,7 +46,7 @@ function slides(s){
       <p class="wr-sub wr-in">Closest to every goal you set</p>
       <dl class="wr-grid wr-in"><div><dt>Calories</dt><dd>${int(d.t[0])}</dd></div><div><dt>Protein</dt><dd>${int(d.t[1])} g</dd></div><div><dt>Carbs</dt><dd>${int(d.t[2])} g</dd></div><div><dt>Fat</dt><dd>${int(d.t[3])} g</dd></div></dl>`});
   }
-  out.push({theme:'rose', html:`${rings('d4')}
+  out.push({theme:'rose', hi:true, html:`${rings('d4')}
     <p class="wr-eyebrow wr-in">Your macros, daily average</p>
     <ul class="wr-macros wr-in">
       ${[['Protein', a[1], T.protein_g], ['Carbs', a[2], T.carbs_g], ['Fat', a[3], T.fat_g]].map(([l, v, t]) => {
@@ -71,22 +72,22 @@ function slides(s){
   if (x.feel != null) out.push({theme:'rose', html:`${rings('d5')}
     <p class="wr-eyebrow wr-in">How you felt</p>
     <p class="wr-big wr-in">${x.feel.toFixed(1)}<small> / 10</small></p>
-    <p class="wr-sub wr-in">average feel score from ${x.checkins} check-in${x.checkins === 1 ? '' : 's'}${x.sweat != null ? ` · ${x.sweat.toFixed(1)} lb sweat per practice` : ''}. Pin a week you love in Sports → Compare.</p>`});
+    <p class="wr-sub wr-in">average feel score from ${x.checkins} check-in${x.checkins === 1 ? '' : 's'}${x.sweat != null ? ` · ${x.sweat.toFixed(1)} lb sweat per practice` : ''}. Pin a week you love in History → Compare weeks.</p>`});
   out.push({theme:'amber', html:`${rings('d7')}
     <p class="wr-eyebrow wr-in">Longest logging streak</p>
     <p class="wr-big wr-in">${s.streak}<small> day${s.streak === 1 ? '' : 's'}</small></p>
     ${s.biggestProtein ? `<p class="wr-sub wr-in">Biggest protein meal: <b>${esc(s.biggestProtein.name)}</b> with ${int(s.biggestProtein.protein)} g</p>` : ''}`});
-  out.push({theme:'green', dur:11000, html:`<p class="wr-eyebrow wr-in">For next week</p>
+  out.push({theme:'green', hi:true, dur:11000, html:`<p class="wr-eyebrow wr-in">For next week</p>
     <ul class="wr-tips wr-in">${s.suggestions.slice(0, 3).map(t => `<li class="${t.tone}"><b>${esc(t.title)}</b><span>${esc(t.text)}</span></li>`).join('')}</ul>`});
-  out.push({theme:'cream', final:true, html:`${rings('d8')}
+  out.push({theme:'cream', hi:true, final:true, html:`${rings('d8')}
     <p class="wr-eyebrow wr-in">That's your week</p>
     <h2 class="wr-huge wr-in">See you next week.</h2>
-    <div class="wr-actions wr-in"><button type="button" class="wr-btn" data-wr="report">See full report</button><button type="button" class="wr-btn ghost" data-wr="close">Done</button></div>`});
-  return out;
+    <div class="wr-actions wr-in"><button type="button" class="wr-btn" data-wr="report">See full report</button>${full ? '' : '<button type="button" class="wr-btn ghost" data-wr="full">Play every slide</button>'}<button type="button" class="wr-btn ghost" data-wr="close">Done</button></div>`});
+  return full ? out : out.filter(x => x.hi);
 }
 
-export function playWrapped(summary, {onClose = () => {}, onReport = () => {}} = {}){
-  const S = slides(summary);
+export function playWrapped(summary, {onClose = () => {}, onReport = () => {}, full = false} = {}){
+  const S = slides(summary, full);
   const el = document.createElement('div');
   el.className = 'wr'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Your week, wrapped');
   el.innerHTML = `<div class="wr-bars">${S.map(() => '<i><b></b></i>').join('')}</div>
@@ -120,7 +121,7 @@ export function playWrapped(summary, {onClose = () => {}, onReport = () => {}} =
   el.addEventListener('pointercancel', () => { paused = false; });
   el.addEventListener('click', e => {
     const a = e.target.closest('[data-wr]');
-    if (a) { if (a.dataset.wr === 'report') { close(); onReport(); } else close(); return; }
+    if (a) { if (a.dataset.wr === 'report') { close(); onReport(); } else if (a.dataset.wr === 'full') { close(); playWrapped(summary, {onClose, onReport, full:true}); } else close(); return; }
     const held = performance.now() - downAt > 350;
     if (held) return;
     if (e.target.closest('.wr-tap.prev')) show(i - 1);

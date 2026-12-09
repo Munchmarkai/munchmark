@@ -1103,7 +1103,7 @@ input[type="search"]{width:100%;border:2px solid var(--stroke);background:var(--
 .hglass{width:100%;max-width:30px;height:auto;display:block}
 .hglass-o{fill:none;stroke:var(--stroke);stroke-width:2;stroke-linejoin:round}
 .hglass-w{fill:var(--blue)}
-#hist-filters{margin-top:-12px}
+
 
 /* Kitchen */
 .khero{display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px 14px;align-items:center;padding:14px;border:2px solid var(--stroke);border-radius:var(--wob);box-shadow:var(--shadow);background:var(--surface-2)}
@@ -1273,3 +1273,5 @@ body.welcome .tabs,body.welcome .top{display:none}
 @media (prefers-reduced-motion: reduce){.rb,.rb-x,.radial .scrim,.rb-note{transition:none}}
 .radial .scrim{background:rgba(10,16,12,.6)}
 .rb b{text-shadow:none;color:var(--ink);background:var(--surface);border:2px solid var(--stroke);border-radius:999px;padding:1px 10px;font-size:14px}
+.hc-col i.act{background:var(--purple)}
+.hist-metric{margin-top:-8px}

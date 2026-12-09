@@ -75,7 +75,7 @@ function defaultMeal(){ const h = new Date().getHours(); return h < 11 ? 'breakf
 
 /* ---------- state ---------- */
 const S = {
-  tab:'today', macro:'protein', page:'food', bpage:'home', hist:{range:'week', month:null, off:{}}, kq:'', kAll:false, wl:null, cal:{month:null}, viewDate:dayKey(), profile:{}, days:{}, open:null, confirmDel:null,
+  tab:'today', macro:'protein', page:'food', bpage:'home', hist:{range:'week', month:null, metric:'food'}, kq:'', kAll:false, wl:null, cal:{month:null}, viewDate:dayKey(), profile:{}, days:{}, open:null, confirmDel:null,
   mode:'photo', plate:[], meal:defaultMeal(), plateName:'',
   photo:null, rec:{state:'unknown', progress:0, text:'', results:null, busy:false, error:'', added:new Set()},
   bc:{stream:null, timer:0, busy:false},
@@ -1212,7 +1212,7 @@ function renderWeek(){
         <div class="wk-quick tnum"><span><b>${s.loggedDays}</b>days logged</span><span><b>${s.loggedDays ? int(s.avg[0]) : '—'}</b>avg calories</span><span><b>${s.proteinDays}</b>protein in range</span></div>
         <button type="button" class="play" data-action="wk-play" ${s.loggedDays ? '' : 'disabled'}><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>${s.loggedDays ? 'Play your week' : 'Log meals to unlock'}</button></div>
       <div class="row2">${pinBtn}<button type="button" class="btn ghost sm" data-action="sp-compare">Compare weeks</button></div>
-      <p class="fine">Your recap plays as full-screen stories: each day, your averages, top foods and tips for next week. Prefer a plain report? <button type="button" class="linkbtn" data-action="wk-report">Show it here</button> or turn off story-style recaps in Profile → App settings.</p>`;
+      <p class="fine">Your recap plays as a few full-screen highlights: your average calories, macros and tips for next week, with every other slide one tap away. Prefer a plain report? <button type="button" class="linkbtn" data-action="wk-report">Show it here</button> or turn off story-style recaps in Profile → App settings.</p>`;
     return;
   }
   if (!s.loggedDays) { body.innerHTML = `${pinBtn}<div class="empty"><b>Nothing logged this week</b><p>Log meals on a few days and this page fills in with daily totals, averages, top foods and tips.</p></div>`; return; }
@@ -2168,13 +2168,13 @@ function renderSports(){
   $('#sp-back-lbl').textContent = sp.from === 'week' ? 'History' : sp.from === 'body' ? 'Profile' : 'Today';
   if (!sportOn() && !sp.setup) { el.innerHTML = spNav() + practiceHTML(sp.date) + hrHTML() + activityHTML(sp.date) + '<p class="fine">Play a sport? Turn it on in Profile for weigh-ins, check-ins, practice-day water and a weight-class plan.</p>'; return; }
   const cfg = sportCfg();
-  const views = [['day','Today'],['checkin','Check-in'],['history','History'],['compare','Compare']];
+  const views = [['day','Today'],['checkin','Check-in'],['history','History']];
+  if (sp.view === 'compare') sp.view = 'day';   // comparing weeks lives in History now
   const setup = !cfg.done || sp.setup;
   let html = setup ? '' : `<div class="seg" role="tablist" aria-label="Sports">${views.map(([k, l]) => `<button type="button" role="tab" data-action="sp-view" data-v="${k}" aria-selected="${sp.view === k}">${l}</button>`).join('')}</div>`;
   if (setup) html += setupHTML();
   else if (sp.view === 'checkin') html += spNav() + checkinHTML();
   else if (sp.view === 'history') html += spNav() + historyHTML();
-  else if (sp.view === 'compare') html += compareHTML();
   else html += spNav() + classHTML(sp.date) + weighHTML(sp.date) + practiceHTML(sp.date) + hrHTML() + activityHTML(sp.date);
   el.innerHTML = html;
 }
@@ -2385,6 +2385,8 @@ function togglePin(start){
   else { P.unshift({start, label:`Week of ${shortDay(start)}`, at:Date.now(), snap:weekStatsOf(start)}); S.sp.cmpA = 'pin:' + start; toast('Pinned. Compare it any time from History.'); }
   saveProfile();
 }
+// History → Compare weeks: two weeks side by side, and the pinned weeks
+function renderCompare(){ $('#compare-body').innerHTML = compareHTML(); }
 function compareHTML(){
   const cur = weekStart(dayKey()), T = totalsMemo(), P = pins();
   const weeks = Array.from({length:10}, (_, i) => addDays(cur, -7 * i)).map(s => ({start:s, st:weekStatsOf(s, T)}))
@@ -3374,7 +3376,8 @@ function showTip(){
 }
 
 /* ---------- History: charts by week or month, then the week's recap ---------- */
-const HF = [['food', 'Food'], ['water', 'Water'], ['weight', 'Weight'], ['sport', 'Training']];
+// History looks at one thing at a time, over a week or a month
+const HM = [['food', 'Nutrition'], ['water', 'Water'], ['weight', 'Weight'], ['sport', 'Activity']];
 function histKeys(){
   const H = S.hist;
   if (H.range === 'month') { const [y, m] = H.month.split('-').map(Number), n = new Date(y, m, 0).getDate(); return Array.from({length:n}, (_, i) => `${H.month}-${String(i + 1).padStart(2, '0')}`); }
@@ -3396,13 +3399,13 @@ function renderHistory(){
     $('#hist-sub').textContent = s === cur ? `${rangeText(s)} · so far` : rangeText(s);
     $('#hist-next').disabled = s >= cur;
   }
-  const fs = HF.filter(([k]) => k !== 'sport' || sportOn());
-  $('#hist-filters').innerHTML = fs.map(([k, l]) => `<button type="button" class="chip" data-action="hist-f" data-f="${k}" aria-pressed="${!H.off[k]}">${l}</button>`).join('');
+  const M = H.metric || 'food';
+  $('#hist-metric').innerHTML = HM.map(([k, l]) => `<button type="button" role="tab" data-action="hist-m" data-m="${k}" aria-selected="${k === M}">${l}</button>`).join('');
   const keys = histKeys(), T = totalsMemo(), g = targets(), month = H.range === 'month';
   const lbl = k => month ? (Number(k.slice(8)) % 5 === 1 ? Number(k.slice(8)) : '') : toDate(k).toLocaleDateString(undefined, {weekday:'narrow'});
   const axis = `<div class="hc-axis${month ? ' m' : ''}" aria-hidden="true">${keys.map(k => `<span class="${k === today ? 'today' : ''}">${lbl(k)}</span>`).join('')}</div>`;
   const parts = [];
-  if (!H.off.food) {
+  if (M === 'food') {
     const kc = keys.map(k => (S.days[k]?.entries || []).length ? T(k).calories : null), top = Math.max(g.calories * 1.25, ...kc.filter(v => v != null)) || 1;
     const logged = kc.filter(v => v != null), avg = logged.length ? logged.reduce((a, b) => a + b, 0) / logged.length : 0;
     const pHit = keys.filter((k, i) => kc[i] != null && T(k).protein_g >= num(g.protein_lo)).length;
@@ -3411,28 +3414,31 @@ function renderHistory(){
       <div class="hc-dots" aria-label="Protein goal">${keys.map((k, i) => `<i class="${kc[i] == null ? '' : T(k).protein_g >= num(g.protein_lo) ? 'hit' : 'miss'}"></i>`).join('')}</div>
       <p class="fine">Bars past the dashed goal by more than 5% turn orange. Dots: protein in range <span class="dot-key hit"></span> or under <span class="dot-key miss"></span>${logged.length ? `, hit on ${pHit} of ${logged.length} logged day${logged.length === 1 ? '' : 's'}` : ''}. Tap a day to open it.</p></div>`);
   }
-  if (!H.off.water) {
+  if (M === 'water') {
     const oz = keys.map(k => drankOz(k)), goals = keys.map(k => waterTarget(k).goal), done = oz.filter((v, i) => v >= goals[i] - 0.5).length, n = oz.filter(v => v > 0).length;
     const glass = f => { const h = Math.min(1, f) * 24, yt = 26 - h, xl = 4 - 2 * h / 24, xr = 16 + 2 * h / 24; return `<svg viewBox="0 0 20 28" class="hglass" aria-hidden="true">${h > 0 ? `<path d="M${xl.toFixed(2)} ${yt.toFixed(2)}H${xr.toFixed(2)}L16 26H4Z" class="hglass-w"/>` : ''}<path d="M2 2H18L16 26H4Z" class="hglass-o"/></svg>`; };
     parts.push(`<div class="sec"><div class="sec-head"><h2 class="h">Water</h2><span class="sub tnum">${n ? `goal hit ${done} of ${n} day${n === 1 ? '' : 's'}` : 'none logged'}</span></div>
       <div class="hg${month ? ' m' : ''}">${keys.map((k, i) => `<span title="${esc(shortDay(k))}: ${int(oz[i])} oz">${glass(oz[i] / (goals[i] || 1))}</span>`).join('')}</div>${axis}</div>`);
   }
-  if (!H.off.weight) {
+  if (M === 'weight') {
     const from = shift(keys[0], -6), all = Array.from({length:keys.length + 6}, (_, i) => num(S.days[shift(from, i)]?.weights?.morning) || null);
     const avg = all.map((_, i) => avg7(all, i)).slice(6).map((v, i) => keys[i] > today ? null : v), pts = all.slice(6), have = pts.filter(v => v != null);
     const a0 = avg.find(v => v != null), a1 = avg.filter(v => v != null).pop();
     parts.push(`<div class="sec"><div class="sec-head"><h2 class="h">Weight</h2><span class="sub tnum">${have.length ? `7-day avg ${lb1(a1)} lb${a0 != null && a0 !== a1 ? ` · ${sgn(a1 - a0)}` : ''}` : 'no weigh-ins'}</span></div>
       ${have.length ? weightSVG(pts, avg, 'Morning weights with a 7-day average line') : `<p class="fine">Morning weigh-ins show here as dots, with a 7-day average line that smooths out water swings. <button type="button" class="linkbtn" data-action="log-open" data-focus="weight">Log one</button></p>`}</div>`);
   }
-  if (sportOn() && !H.off.sport) {
-    const days = keys.map(k => S.days[k]).filter(Boolean), mins = days.reduce((a, d) => a + num(d.practice?.minutes), 0), sess = days.reduce((a, d) => a + sessionsOf(d).filter(x => x.kind !== 'rest').length, 0);
-    const ws = H.range === 'week' ? weekStatsOf(S.wk.start, T) : null, cis = days.reduce((a, d) => a + (d.checkins || []).length, 0);
-    parts.push(`<div class="sec"><div class="sec-head"><h2 class="h">Training</h2></div>
-      <div class="kv tnum"><div><span>Sessions</span><b>${sess}</b></div><div><span>Minutes</span><b>${int(mins)}</b></div><div><span>Check-ins</span><b>${cis}</b></div>${ws && ws.feel != null && ws.checkins >= 3 ? `<div><span>Feel score</span><b>${ws.feel.toFixed(1)}</b></div>` : ''}</div>
-      <div class="row2"><button type="button" class="btn ghost sm" data-action="sp-go" data-v="history">Training history</button>${month ? '<button type="button" class="btn ghost sm" data-action="sp-compare">Compare weeks</button>' : ''}</div></div>`);
+  if (M === 'sport') {
+    const days = keys.map(k => S.days[k]), mins = keys.map(k => sessionsOf(S.days[k]).filter(x => x.kind !== 'rest').reduce((a, x) => a + num(x.minutes), 0));
+    const sess = days.reduce((a, d) => a + sessionsOf(d).filter(x => x.kind !== 'rest').length, 0), total = mins.reduce((a, b) => a + b, 0), top = Math.max(60, ...mins);
+    const ws = H.range === 'week' ? weekStatsOf(S.wk.start, T) : null, cis = days.reduce((a, d) => a + (d?.checkins || []).length, 0);
+    parts.push(`<div class="sec"><div class="sec-head"><h2 class="h">Activity</h2><span class="sub tnum">${sess ? `${sess} session${sess === 1 ? '' : 's'} · ${int(total)} min` : 'nothing logged'}</span></div>
+      <div class="hc${month ? ' m' : ''}">${keys.map((k, i) => `<button type="button" class="hc-col" data-action="hist-day" data-date="${k}" ${k > today ? 'disabled' : ''} aria-label="${esc(longDay(k))}: ${mins[i] ? int(mins[i]) + ' minutes' : 'no training'}"><i class="act" style="height:${mins[i] / top * 100}%"></i></button>`).join('')}</div>${axis}
+      <div class="kv tnum"><div><span>Sessions</span><b>${sess}</b></div><div><span>Minutes</span><b>${int(total)}</b></div>${sportOn() ? `<div><span>Check-ins</span><b>${cis}</b></div>` : ''}${ws && ws.feel != null && ws.checkins >= 3 ? `<div><span>Feel score</span><b>${ws.feel.toFixed(1)}</b></div>` : ''}</div>
+      ${sportOn() ? `<div class="row2"><button type="button" class="btn ghost sm" data-action="sp-go-hist">Training history</button></div>` : `<p class="fine">Log workouts from the + button, then Activity.</p>`}</div>`);
   }
-  $('#hist-charts').innerHTML = parts.join('') || '<p class="fine">Everything is filtered out. Tap a chip above to show it.</p>';
-  $('#hist-recap').hidden = month;
+  $('#hist-charts').innerHTML = parts.join('');
+  // the week's recap and Wrapped are about food, so they sit with Nutrition
+  $('#hist-recap').hidden = month || M !== 'food';
   $('#recap-h').textContent = S.wk.start === cur ? 'Your week so far' : 'Your week';
   if (!month) renderWeek(); else $('#wk-list').innerHTML = weekListHTML();
 }
@@ -3521,8 +3527,8 @@ function finishWelcome(aim){
 function setTab(t){
   S.tab = t;
   const view = ['containers', 'eatout'].includes(t) ? 'meals' : t;
-  const nav = ['pantry', 'containers', 'eatout', 'meals', 'kitchen'].includes(t) ? 'kitchen' : ['macro', 'cal', 'scan', 'water', 'ww'].includes(t) ? 'today' : t === 'sports' ? (S.sp.from === 'week' ? 'week' : S.sp.from === 'body' ? 'body' : 'today') : t;
-  ['today','macro','cal','week','scan','water','ww','meals','pantry','sports','body','kitchen','welcome'].forEach(v => $('#view-' + v).hidden = v !== view);
+  const nav = ['pantry', 'containers', 'eatout', 'meals', 'kitchen'].includes(t) ? 'kitchen' : ['macro', 'cal', 'scan', 'water', 'ww'].includes(t) ? 'today' : t === 'compare' ? 'week' : t === 'sports' ? (S.sp.from === 'week' ? 'week' : S.sp.from === 'body' ? 'body' : 'today') : t;
+  ['today','macro','cal','week','compare','scan','water','ww','meals','pantry','sports','body','kitchen','welcome'].forEach(v => $('#view-' + v).hidden = v !== view);
   $$('.tabs [data-action="tab"]').forEach(b => b.dataset.tab === nav ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $$('#view-pantry .seg [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
   if (t === 'meals' || t === 'containers' || t === 'eatout') renderMeals();
@@ -3537,6 +3543,7 @@ function setTab(t){
   if (t === 'scan') { renderScan(); if (S.rec.state === 'unknown') checkRecognizer(); }
   if (t === 'body') { renderBody(); renderGemStatus(); renderMatfuel(); }
   if (t === 'week') renderHistory();
+  if (t === 'compare') renderCompare();
   if (t === 'kitchen') renderKitchen();
   if (t === 'pantry') { renderPantry(); if (S.rec.state === 'unknown') checkRecognizer(); }
   if (t !== 'scan' && S.bcTarget && t !== 'pantry') S.bcTarget = null;
@@ -3553,6 +3560,7 @@ let hDepth = 0, skipPop = false;
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 function parentOf(t){
   if (['scan', 'macro', 'cal', 'water', 'ww'].includes(t)) return 'today';
+  if (t === 'compare') return 'week';
   if (['meals', 'containers', 'eatout', 'pantry'].includes(t)) return 'kitchen';
   if (t === 'sports') return S.sp.from === 'week' ? 'week' : S.sp.from === 'body' ? 'body' : 'today';
   if (t === 'body' && S.bpage && S.bpage !== 'home') return 'body';
@@ -3627,7 +3635,8 @@ document.addEventListener('click', e => {
     case 'me-page': { closeLog(false, true); S.bpage = b.dataset.bpage || 'home'; setTab('body'); const id = b.dataset.scroll; if (id) setTimeout(() => $('#' + id)?.scrollIntoView({block:'start'}), 30); break; }
     // History
     case 'hist-range': S.hist.range = b.dataset.r; renderHistory(); break;
-    case 'hist-f': S.hist.off[b.dataset.f] = !S.hist.off[b.dataset.f]; renderHistory(); break;
+    case 'hist-m': S.hist.metric = b.dataset.m; renderHistory(); break;
+    case 'sp-go-hist': S.sp.view = 'history'; S.sp.from = 'week'; setTab('sports'); break;
     case 'hist-day': S.viewDate = b.dataset.date; S.open = null; setTab('today'); break;
     // Kitchen
     case 'k-pantry-scan': setTab('pantry'); $('#in-pcam').click(); break;
@@ -3723,7 +3732,7 @@ document.addEventListener('click', e => {
     case 'wk-play': playWeek(S.wk.start); break;
     case 'wk-report': S.wk.report = true; renderWeek(); break;
     case 'wk-cover': S.wk.report = false; renderWeek(); break;
-    case 'sp-compare': S.sp.view = 'compare'; S.sp.cmpB = 'wk:' + S.wk.start; S.sp.from = 'week'; setTab('sports'); break;
+    case 'sp-compare': S.sp.cmpB = 'wk:' + S.wk.start; setTab('compare'); break;
     case 'pan-gem': pantryGemini(); break;
     case 'pan-gem-add': pantryGemAdd(b.dataset.i); break;
     case 'pan-take': $('#in-pcam').click(); break;
@@ -3879,7 +3888,7 @@ document.addEventListener('click', e => {
     case 'hr-start': hrStart(); break;
     case 'hr-stop': hrStop(); break;
     case 'health-import': $('#in-health').click(); break;
-    case 'pin-week': togglePin(b.dataset.start); if (S.tab === 'week') renderWeek(); else renderSports(); break;
+    case 'pin-week': togglePin(b.dataset.start); if (S.tab === 'week') renderWeek(); else if (S.tab === 'compare') renderCompare(); else renderSports(); break;
   }
 });
 document.addEventListener('input', e => {
@@ -3953,8 +3962,8 @@ document.addEventListener('change', e => {
   if (t.id === 'sp-sport') { S.profile.sport = t.value; const cfg = sportCfg(); if (t.value === 'wrestling' && !cfg.points.includes('night')) cfg.points.push('night'); saveProfile(); fillBodyForm(); renderSports(); return; }
   if (t.id === 'sp-class') { sportCfg().weightClass = num(t.value) || ''; saveProfile(); return; }
   if (t.id === 'sp-wdate') { sportCfg().weighDate = t.value; saveProfile(); return; }
-  if (t.id === 'cmp-a') { S.sp.cmpA = t.value; renderSports(); return; }
-  if (t.id === 'cmp-b') { S.sp.cmpB = t.value; renderSports(); return; }
+  if (t.id === 'cmp-a') { S.sp.cmpA = t.value; renderCompare(); return; }
+  if (t.id === 'cmp-b') { S.sp.cmpB = t.value; renderCompare(); return; }
   if (t.id === 'set-creatine') { S.profile.creatine = t.checked; saveProfile(); return; }
   if (t.id === 'set-sport') {
     if (t.checked) {
