@@ -71,7 +71,7 @@ the phone, so every change is in `index.html`, `css/app.css` and `js/app.js`.
 - [x] The Wrapped banner moved from the top of Today to the bottom.
 - [x] Water and Water weight join the back model (`parentOf` → Today), so the phone's back button returns to Today,
       and a past day shows its orange day pill on both screens.
-- [ ] Reorder or hide modules from Profile (acceptance test below). Planned with Phase 5's Profile work.
+- [x] Reorder or hide modules from Profile: done in Phase 5 (Profile → Dashboard).
 
 ### Phase 3: Logging (done on this branch)
 - [x] The + fans out four bubbles on an arc (Food, Water, Weight, Activity, using the app's own drawings), and turns
@@ -98,14 +98,20 @@ the phone, so every change is in `index.html`, `css/app.css` and `js/app.js`.
 - [x] Wrapped plays 5 slides by default (cover, average calories, macros, tips, end) instead of 11. The last slide
       offers "See full report" and "Play every slide".
 
-### Phase 5: Foods, Profile, Sports, dashboard
-- Foods: one search over foods and saved meals; Recent and favorites first; then Saved meals and Pantry; Eat out,
-  Cook a batch and Containers under "More tools". "My foods" becomes a real list (today the tile scrolls to a
-  section that is hidden when empty, and a toast covers the empty message).
-- Profile groups: Goals, Personal information, Sports, Dashboard, App settings, Data and privacy.
-- Sports: training summary on Today, sessions and check-ins through Log, history and compare in History, setup in
-  Profile. The separate Sports screen becomes the deeper athlete view only.
-- Dashboard: show/hide and reorder Today's modules, with one **Restore default** button.
+### Phase 5: Foods, Profile, Sports, dashboard (done on this branch)
+- [x] Foods, top to bottom: one search (recent foods, saved meals, my foods), **Recent** (one tap logs it again to
+      the day Today shows), **Saved meals** (pinned first), **My foods** (always shown, with a real empty message and
+      "See all"), the **Pantry** card, then **More tools**: Eat out, Cook a batch, Containers. The "My foods" tile and
+      its toast are gone.
+- [x] Profile groups: Daily plan, Goals, Personal information, Sports, Dashboard, App settings, Data and privacy
+      (backup, privacy policy, terms).
+- [x] Sports: the summary is the sport card on Today; sessions and check-ins go through + → Activity; Compare weeks
+      and Training history open from History; setup and "Training details" sit under Profile → Sports. The Sports
+      screen is the deeper athlete view only.
+- [x] **Today dashboard** (Profile → Dashboard): show or hide Water, Today's meals, Activity, Weight and More
+      nutrition, move each up or down, and **Restore default**. The Weight and More nutrition options (water weight
+      every day, weight trend, open without a tap) moved here from Profile's old "Today layout". Stored as
+      `settings().dash` and kept across reloads; the stomach and macros always stay first.
 
 ### Phase 6: Polish and validation
 - Fewer outlines (spacing and surface changes instead), one type scale for labels, consistent card padding.

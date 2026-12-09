@@ -65,19 +65,24 @@
       <div class="mlegend" id="mlegend"></div>
       <div id="next-note"></div>
     </div>
-    <div class="mod" id="hydra-mod"></div>
-    <div class="sec">
+    <!-- the modules people can hide and reorder in Profile → Today dashboard -->
+    <div class="view" id="mods">
+    <div class="mod" id="hydra-mod" data-mod="water"></div>
+    <div class="sec" data-mod="meals">
       <div class="sec-head"><h2 class="h">Today’s meals</h2><span class="sub tnum" id="day-count"></span></div>
       <div id="meals"></div>
     </div>
-    <div id="sport-card" hidden></div>
-    <div class="mod" id="act-mod" hidden></div>
-    <div class="mod" id="weight-mod" hidden></div>
-    <details class="mod more-nut" id="more-nut">
+    <div class="view" data-mod="activity">
+      <div id="sport-card" hidden></div>
+      <div class="mod" id="act-mod" hidden></div>
+    </div>
+    <div class="mod" id="weight-mod" data-mod="weight" hidden></div>
+    <details class="mod more-nut" id="more-nut" data-mod="more">
       <summary><span><b>More nutrition</b><small>Fiber, sugar, sodium and more</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary>
       <div class="keyn" id="keyn-today"></div>
       <button type="button" class="flink" data-action="macro" data-macro="protein"><span>All vitamins, minerals &amp; what filled each color</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     </details>
+    </div>
     <div class="foot-links">
       <button type="button" class="flink" data-action="tab" data-tab="week"><span>This week so far</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     </div>
@@ -323,6 +328,7 @@
   <section class="view" id="view-body" aria-label="Profile" hidden>
     <div class="page-head"><button type="button" class="backbtn" id="me-back" data-action="me-page" data-bpage="home" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Profile</button><h1 class="ph" id="bpage-title">Profile</h1></div>
     <div class="view" data-bpg="home" id="me-home"></div>
+    <div class="view" data-bpg="dash" id="dash-edit" hidden></div>
     <div class="view" data-bpg="stats" hidden>
     <div class="sec">
       <h2 class="h">Your stats</h2>
@@ -376,7 +382,7 @@
           </div>
         </div>
       </details>
-      <details class="alln" open>
+      <details class="alln" id="custom-goals" open>
         <summary>Custom goals <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></summary>
         <div class="pad">
           <p class="fine">Leave any box blank to use the goal worked out for you. Set a macro and the others adjust around it; set all three and your calories follow from them.</p>

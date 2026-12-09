@@ -293,7 +293,18 @@ function renderToday(){
   renderActivity(date);
   renderWeightMod(date);
   renderMoreNut(t);
+  applyDash();
   showTip();
+}
+// Today's modules below the stomach and macros, in the order people can change in Profile → Today dashboard
+const DASH = [['water', 'Water', 'Your water and quick-add'], ['meals', 'Today’s meals', 'Breakfast, lunch, dinner and snacks'], ['activity', 'Activity', 'Training and check-ins, on days you have some'], ['weight', 'Weight', 'Weigh-ins and water weight, when you track them'], ['more', 'More nutrition', 'Fiber, sugar, sodium and more']];
+const dashCfg = () => { const d = settings().dash || {}, keys = DASH.map(x => x[0]);
+  const order = (d.order || []).filter(k => keys.includes(k)); keys.forEach(k => { if (!order.includes(k)) order.push(k); });
+  return {order, hide:d.hide || {}}; };
+function applyDash(){
+  const box = $('#mods'), {order, hide} = dashCfg();
+  box.querySelector('[data-mod="activity"]').hidden = $('#sport-card').hidden && $('#act-mod').hidden;
+  for (const k of order) { const el = box.querySelector(`:scope > [data-mod="${k}"]`); if (el) { box.append(el); el.classList.toggle('dash-off', !!hide[k]); } }
 }
 // water at a glance: how much of the goal, a small glass, and the drinks people log most, one tap each
 function renderHydra(date){
@@ -954,7 +965,7 @@ function scaleBar(min, max, bands, colors, value, labels){
   const pos = Math.max(0, Math.min(100, (value - min) / (max - min) * 100));
   return `<div class="scale"><span class="scale-mark" style="left:${pos}%"></span><div class="scale-track">${bands.map(([lo, hi], i) => `<i style="flex:${hi - lo};background:${colors[i]}"></i>`).join('')}</div><div class="scale-labels">${labels.map(l => `<span>${l}</span>`).join('')}</div></div>`;
 }
-const BPAGES = [['home', 'Profile'], ['stats', 'Your stats'], ['body', 'Body'], ['settings', 'App settings']];
+const BPAGES = [['home', 'Profile'], ['stats', 'Your stats'], ['body', 'Body'], ['dash', 'Today dashboard'], ['settings', 'App settings']];
 // a dial for BMI: four bands drawn in ink, the needle on the reading
 function bmiGauge(v){
   const lo = 15, hi = 40, ang = x => Math.PI * (1 - (Math.max(lo, Math.min(hi, x)) - lo) / (hi - lo));
@@ -986,6 +997,7 @@ function renderBody(){
   $$('#view-body [data-bpg]').forEach(el => { el.hidden = el.dataset.bpg !== pg[0]; });
   $('#bpage-title').textContent = pg[1]; $('#me-back').hidden = pg[0] === 'home';
   if (pg[0] === 'home') { renderMeHome(); return; }
+  if (pg[0] === 'dash') { renderDashEdit(); return; }
   $('#body-hero').innerHTML = bodyHeroSVG(S.draft);
   const d = S.draft, c = calcBody(d), el = $('#body-stats');
   $('#b-save').textContent = S.dirty ? 'Save stats' : 'Saved'; $('#b-save').disabled = !S.dirty;
@@ -3447,32 +3459,54 @@ function renderHistory(){
 const FRIDGE_PIC = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="10" y="3" width="28" height="42" rx="5" fill="var(--paper)" stroke="#16201A" stroke-width="3"/><path d="M10 18h28" stroke="#16201A" stroke-width="3"/><path d="M15 9v5M15 23v8" stroke="#16201A" stroke-width="3" stroke-linecap="round"/><circle cx="29" cy="30" r="4" fill="var(--red)" stroke="#16201A" stroke-width="2.4"/><rect x="24" y="8" width="8" height="6" rx="1.5" fill="var(--green)" stroke="#16201A" stroke-width="2.4"/></svg>';
 function renderKitchen(){
   const el = $('#kitchen-body'), g = targets(), left = Math.max(0, g.calories - dayTotals(dayKey()).calories), bottles = S.containers.length;
-  el.innerHTML = `<input type="search" id="k-search" autocomplete="off" placeholder="Search saved meals and your foods" aria-label="Search saved meals and your foods" value="${esc(S.kq)}">
+  el.innerHTML = `<input type="search" id="k-search" autocomplete="off" placeholder="Search foods and meals" aria-label="Search your recent foods, saved meals and saved foods" value="${esc(S.kq)}">
+    <div class="sec" id="k-recent-sec"><div class="sec-head"><h2 class="h">Recent</h2><span class="sub" id="k-recent-sub"></span></div><div id="k-recent"></div></div>
+    <div class="sec"><div class="sec-head"><h2 class="h">Saved meals</h2><button type="button" class="btn ghost sm" data-action="k-cook">+ New meal</button></div><div id="k-meals"></div></div>
+    <div class="sec" id="k-mine-sec"><div class="sec-head"><h2 class="h">My foods</h2><span class="sub">from labels and online results</span></div><div id="k-mine"></div></div>
     <div class="khero"><span class="khero-pic">${FRIDGE_PIC}</span><div class="khero-txt"><b>Pantry</b><small>${S.pantry.length ? `${S.pantry.length} food${S.pantry.length === 1 ? '' : 's'} on hand` : 'Snap your fridge or shelf to fill it'}</small></div>
       <div class="khero-acts"><button type="button" class="btn ghost sm" data-action="k-pantry-scan">Scan your groceries</button><button type="button" class="btn primary sm" data-action="k-ideas">${left > 50 ? `Meal ideas for the ${int(left)} kcal left today` : 'Meal ideas'}</button></div></div>
-    <div class="ktiles">
-      <button type="button" class="ktile" data-action="tab" data-tab="eatout"><b>Eat out</b><small>Restaurants and menus</small></button>
-      <button type="button" class="ktile" data-action="k-myfoods"><b>My foods</b><small>${S.myFoods.length ? `${S.myFoods.length} saved` : 'Saved from labels'}</small></button>
-      <button type="button" class="ktile" data-action="k-cook"><b>Cook a batch</b><small>Weigh the pot, log your bowl</small></button>
-      <button type="button" class="ktile" data-action="tab" data-tab="containers"><b>Containers</b><small>${bottles ? `${bottles} saved` : 'Bottles and tubs'}</small></button>
-    </div>
-    <div class="sec"><div class="sec-head"><h2 class="h">Saved meals</h2><button type="button" class="btn ghost sm" data-action="k-cook">+ New meal</button></div><div id="k-meals"></div></div>
-    <div class="sec" id="k-mine-sec"><div class="sec-head"><h2 class="h">My foods</h2><span class="sub">from labels and online results</span></div><div id="k-mine"></div></div>`;
+    <div class="sec"><h2 class="h">More tools</h2>
+      <div class="ktiles three">
+        <button type="button" class="ktile" data-action="tab" data-tab="eatout"><b>Eat out</b><small>Restaurants and menus</small></button>
+        <button type="button" class="ktile" data-action="k-cook"><b>Cook a batch</b><small>Weigh the pot, log your bowl</small></button>
+        <button type="button" class="ktile" data-action="tab" data-tab="containers"><b>Containers</b><small>${bottles ? `${bottles} saved` : 'Bottles and tubs'}</small></button>
+      </div></div>`;
   renderKitchenLists();
 }
 function renderKitchenLists(){
   const q = S.kq.trim().toLowerCase(), hit = s => !q || s.toLowerCase().includes(q);
+  // the foods logged lately, one tap each to log again (to the day Today is showing)
+  const recent = recentFoods(q ? 30 : 8).filter(r => hit(r.name)), d = S.viewDate;
+  $('#k-recent-sub').textContent = recent.length ? `one tap logs it to ${d === dayKey() ? 'today' : relDay(d)}` : '';
+  $('#k-recent').innerHTML = recent.length ? `<div class="again">${recent.map(r => `<button type="button" class="ag" data-action="log-again" data-date="${r.date}" data-id="${esc(r.id)}"><b>${esc(r.name)}</b><small class="tnum">${int(r.kcal)} kcal</small></button>`).join('')}</div>`
+    : `<p class="fine">${q ? 'Nothing recent matches.' : 'Foods you log show up here, ready to log again with one tap.'}</p>`;
   const meals = S.recipes.filter(r => hit(r.name || '')).sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || (b.uses || 0) - (a.uses || 0) || (b.lastMade || b.updated || 0) - (a.lastMade || a.updated || 0));
   $('#k-meals').innerHTML = meals.length ? `<ul class="klist">${meals.slice(0, q ? 50 : 8).map(r => { const t = recipeTotals(r), per = r.servings ? t.calories / r.servings : t.calories;
       return `<li><span><b>${r.pin ? '★ ' : ''}${esc(r.name || 'Untitled meal')}</b><small class="tnum">${int(per)} kcal ${r.servings ? 'a serving' : 'a batch'}${r.uses ? ` · logged ${r.uses}×` : ''}</small></span><button type="button" class="btn primary sm" data-action="k-log" data-id="${esc(r.id)}">Log</button></li>`; }).join('')}</ul>${!q && meals.length > 8 ? `<button type="button" class="linkbtn" data-action="tab" data-tab="meals">All ${meals.length} meals</button>` : ''}`
     : q ? '<p class="fine">No saved meal matches.</p>' : '<p class="fine">Meals you cook often: snap the ingredients once, weigh the pot, and log any bowl of it later by weight.</p>';
   const mine = S.myFoods.filter(f => hit(`${f.brand || ''} ${f.name}`)), all = S.kAll || q;
-  $('#k-mine-sec').hidden = !S.myFoods.length;
   $('#k-mine').innerHTML = mine.length ? `<ul class="klist">${mine.slice(0, all ? 60 : 5).map(f => { const kc = num(f.p?.[0]) * (f.servingG || 100) / 100;
       return `<li><span><b>${esc(f.name)}</b><small class="tnum">${f.brand ? esc(f.brand) + ' · ' : ''}${int(kc)} kcal ${f.servingG ? 'a serving' : 'per 100 g'}</small></span><button type="button" class="btn ghost sm" data-action="k-add-my" data-id="${esc(f.id)}">Add</button></li>`; }).join('')}</ul>${!all && mine.length > 5 ? `<button type="button" class="linkbtn" data-action="k-myfoods">All ${mine.length}</button>` : ''}`
-    : '<p class="fine">No saved food matches.</p>';
+    : `<p class="fine">${q ? 'No saved food matches.' : 'Nothing saved yet. Snap a nutrition label (+, then Food, then More ways) or pick an online result, and it’s saved here to use again.'}</p>`;
+  $('#k-mine-more')?.remove();
+  if (!all && mine.length > 5) $('#k-mine').insertAdjacentHTML('beforeend', `<button type="button" class="linkbtn" id="k-mine-more" data-action="k-myfoods">See all ${mine.length}</button>`);
 }
 
+/* ---------- Profile → Today dashboard: show, hide and reorder Today's modules ---------- */
+function renderDashEdit(){
+  const {order, hide} = dashCfg(), st = settings(), N = order.length;
+  const sub = {weight:[['set-wwtoday', st.wwToday, 'Water weight every day', 'Shows the Weight section daily, with how much of your morning weight is likely water.'], ['set-trendtoday', st.trendToday, 'Weight trend', 'Four weeks of morning weights with a 7-day average.']],
+    more:[['set-keyntoday', st.keynToday, 'Open without a tap', 'Fiber, sodium, potassium and sugars show right away.']]};
+  const sw = (id, on, title, txt) => `<label class="switch" for="${id}"><span><b>${title}</b><small>${txt}</small></span><input type="checkbox" id="${id}" role="switch" ${on ? 'checked' : ''}></label>`;
+  $('#dash-edit').innerHTML = `<p class="fine">The stomach and your macros always come first. Below them, pick what shows and in what order.</p>
+    <ol class="dash-list">${order.map((k, i) => { const [, l, d] = DASH.find(x => x[0] === k);
+      return `<li class="dash-row${hide[k] ? ' off' : ''}"><div class="dash-top">
+        <label class="switch" for="dash-${k}"><span><b>${l}</b><small>${d}</small></span><input type="checkbox" id="dash-${k}" role="switch" data-dash="${k}" ${hide[k] ? '' : 'checked'}></label>
+        <span class="dash-move"><button type="button" class="iconbtn" data-action="dash-move" data-k="${k}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Move ${l} up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 15 7-7 7 7"/></svg></button><button type="button" class="iconbtn" data-action="dash-move" data-k="${k}" data-d="1" ${i < N - 1 ? '' : 'disabled'} aria-label="Move ${l} down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button></span></div>
+        ${sub[k] && !hide[k] ? `<div class="dash-sub">${sub[k].map(x => sw(...x)).join('')}</div>` : ''}</li>`; }).join('')}</ol>
+    <button type="button" class="btn ghost" data-action="dash-reset">Restore default</button>
+    <p class="fine">Restore default shows every section again in the original order.</p>`;
+}
 /* ---------- Me: the plan, sport, what Today shows, body and app ---------- */
 const MROW = (action, title, sub, extra = '') => `<button type="button" class="mrow" data-action="${action}" ${extra}><span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${CHEV}</button>`;
 function renderMeHome(){
@@ -3483,22 +3517,25 @@ function renderMeHome(){
       <p class="kcal-line"><b class="kcal-big tnum">${int(g.calories)}</b><span class="kcal-lbl">kcal a day${g.set ? '' : ', a starting guess'}</span></p>
       <div class="mtargets tnum"><div style="--c:var(--protein-bg)"><span>Protein</span><b>${int(g.protein_g)} g</b></div><div style="--c:var(--carbs-bg)"><span>Carbs</span><b>${int(g.carbs_g)} g</b></div><div style="--c:var(--fat-bg)"><span>Fat</span><b>${int(g.fat_g)} g</b></div></div>
       <p class="fine">Water: ${int(waterTarget(dayKey()).base)} oz a day${num(S.profile.customWaterOz) > 0 ? ' (custom)' : ''}.<br>${(g.custom?.p || g.custom?.c || g.custom?.f) ? 'Includes macro goals you set yourself. ' : ''}${g.set ? 'Worked out from your stats, activity and goal.' : 'Add your age, height and weight for a goal worked out for you.'} Tap Edit to set your own calorie, macro or water goals.</p></div>
-    <div class="sec"><h2 class="h">Sport</h2>
-      ${sw('set-sport', sportOn(), 'I play a sport', sportOn() ? `${esc(sp?.label || 'Sport')}: weigh-ins, practice and check-ins show on Today.` : 'Adds weigh-ins, practice, check-ins and practice-day water to Today, and a safe pace for a weight class.')}
-      ${sportOn() ? MROW('sp-go', 'Sport setup', 'Sport, weight class, weigh-ins and check-in questions', 'data-v="setup"') : ''}</div>
-    <div class="sec"><h2 class="h">Today layout</h2>
-      ${sw('set-wwtoday', st.wwToday, 'Water weight on Today', 'Shows the Weight section every day with how much of your morning weight is likely water. Tap it for the scale.')}
-      ${sw('set-trendtoday', st.trendToday, 'Weight trend on Today', 'Four weeks of morning weights with a 7-day average, in the Weight section.')}
-      ${sw('set-keyntoday', st.keynToday, 'Key nutrients open on Today', 'Opens More nutrition (fiber, sodium, potassium, sugars) without a tap. It’s always one tap away.')}</div>
-    <div class="sec"><h2 class="h">Body</h2>
-      ${MROW('me-page', 'Your stats', 'Age, height, weight, activity and custom goals', 'data-bpage="stats"')}
+    <div class="sec"><h2 class="h">Goals</h2>
+      ${MROW('me-page', 'Calorie and macro goals', g.set ? 'Worked out from your stats, or set your own' : 'Add your stats for a goal made for you', 'data-bpage="stats" data-scroll="custom-goals"')}</div>
+    <div class="sec"><h2 class="h">Personal information</h2>
+      ${MROW('me-page', 'Your stats', 'Age, height, weight and activity', 'data-bpage="stats"')}
       ${MROW('me-page', 'Body-fat estimate', S.profile.lastBody ? `${Math.round(S.profile.lastBody.pct)}% on ${esc(shortDay(S.profile.lastBody.date))}` : 'Photo check, tape measure and BMI', 'data-bpage="body"')}
       ${MROW('me-page', 'Water-weight factors', 'Creatine and cycle', 'data-bpage="body" data-scroll="ww-factors"')}</div>
-    <div class="sec"><h2 class="h">App</h2>
+    <div class="sec"><h2 class="h">Sports</h2>
+      ${sw('set-sport', sportOn(), 'I play a sport', sportOn() ? `${esc(sp?.label || 'Sport')}: weigh-ins, practice and check-ins show on Today.` : 'Adds weigh-ins, practice, check-ins and practice-day water to Today, and a safe pace for a weight class.')}
+      ${sportOn() ? MROW('sp-go', 'Sport setup', 'Sport, weight class, weigh-ins and check-in questions', 'data-v="setup"') + MROW('sp-go', 'Training details', 'Weigh-ins, practice, heart rate and check-ins by day', 'data-v="day"') : ''}</div>
+    <div class="sec"><h2 class="h">Dashboard</h2>
+      ${MROW('me-page', 'Today dashboard', 'Choose what shows on Today, and in what order', 'data-bpage="dash"')}</div>
+    <div class="sec"><h2 class="h">App settings</h2>
       ${MROW('me-page', 'Food recognition', ai, 'data-bpage="settings"')}
       ${MROW('me-page', 'Light or dark', th, 'data-bpage="settings" data-scroll="theme-lbl"')}
+      ${MF.matfuelOffered() ? MROW('me-page', 'MatFuel', mfCode() ? (settings().matfuel.err ? 'Connected, but the last send didn’t go through' : 'Connected: what you log here shows up in MatFuel') : 'Log once: send what you log here to MatFuel', 'data-bpage="settings" data-scroll="mf-sec"') : ''}</div>
+    <div class="sec"><h2 class="h">Data and privacy</h2>
       ${MROW('me-page', 'Back up &amp; restore', 'Your log stays on this phone', 'data-bpage="settings" data-scroll="backup-sec"')}
-      ${MF.matfuelOffered() ? MROW('me-page', 'MatFuel', mfCode() ? (settings().matfuel.err ? 'Connected, but the last send didn’t go through' : 'Connected: what you log here shows up in MatFuel') : 'Log once: send what you log here to MatFuel', 'data-bpage="settings" data-scroll="mf-sec"') : ''}</div>`;
+      <a class="mrow" href="privacy.html" target="_blank" rel="noopener"><span><b>Privacy policy</b><small>What stays on your phone and what doesn’t</small></span>${CHEV}</a>
+      <a class="mrow" href="terms.html" target="_blank" rel="noopener"><span><b>Terms</b></span>${CHEV}</a></div>`;
 }
 
 /* ---------- first run: one question ---------- */
@@ -3617,6 +3654,7 @@ document.addEventListener('click', e => {
     case 'log-water': case 'open-water': closeLog(false, true); setTab('water'); break;
     case 'log-again': {
       const src = S.days[b.dataset.date]?.entries?.find(x => x.id === b.dataset.id); if (!src) break;
+      if (S.tab === 'kitchen' && !S.plate.length && S.viewDate === dayKey()) S.meal = defaultMeal();
       const d = S.viewDate, day = dayOf(d), again = {...clone(src), id:uid(), time:new Date().toISOString(), meal:S.meal};
       day.entries = (day.entries || []).concat([again]); const drank = addDrinkWater(day, again);
       saveDay(d); store.persist(); closeLog(false, true); setTab('today');
@@ -3635,6 +3673,10 @@ document.addEventListener('click', e => {
     case 'me-page': { closeLog(false, true); S.bpage = b.dataset.bpage || 'home'; setTab('body'); const id = b.dataset.scroll; if (id) setTimeout(() => $('#' + id)?.scrollIntoView({block:'start'}), 30); break; }
     // History
     case 'hist-range': S.hist.range = b.dataset.r; renderHistory(); break;
+    case 'dash-move': { const {order, hide} = dashCfg(), i = order.indexOf(b.dataset.k), j = i + Number(b.dataset.d); if (j < 0 || j >= order.length) break;
+      [order[i], order[j]] = [order[j], order[i]]; settings().dash = {order, hide}; saveProfile(); renderDashEdit();
+      $(`#dash-edit [data-action="dash-move"][data-k="${b.dataset.k}"][data-d="${b.dataset.d}"]:not(:disabled)`)?.focus() || $(`#dash-${b.dataset.k}`)?.focus(); break; }
+    case 'dash-reset': delete settings().dash; saveProfile(); renderDashEdit(); toast('Today is back to the default layout'); break;
     case 'hist-m': S.hist.metric = b.dataset.m; renderHistory(); break;
     case 'sp-go-hist': S.sp.view = 'history'; S.sp.from = 'week'; setTab('sports'); break;
     case 'hist-day': S.viewDate = b.dataset.date; S.open = null; setTab('today'); break;
@@ -3643,7 +3685,7 @@ document.addEventListener('click', e => {
     case 'k-ideas': closeLog(false, true); setTab('pantry'); makeIdeas('ideas'); setTimeout(() => $('#pan-out')?.scrollIntoView({block:'start'}), 60); break;
     case 'k-cook': S.ml.edit = newRecipe(); S.ml.log = null; setTab('meals'); break;
     case 'k-log': S.ml.edit = null; setTab('meals'); openPortion(b.dataset.id); break;
-    case 'k-myfoods': S.kAll = true; renderKitchenLists(); $('#k-mine-sec').hidden = false; $('#k-mine-sec').scrollIntoView({block:'start'}); if (!S.myFoods.length) toast('Scan a nutrition label (+ → Nutrition label) and it’s saved here'); break;
+    case 'k-myfoods': S.kAll = true; renderKitchenLists(); break;
     case 'k-add-my': { const f = S.myFoods.find(x => x.id === b.dataset.id); if (f) { addToPlate([servingItem({src:'custom', name:f.name, sub:f.brand ? `${f.brand} · My foods` : 'My foods', p:f.p, servingG:f.servingG, servingD:f.servingD}, f.servingG || 100)]); S.mode = 'type'; setTab('scan'); } break; }
     // first run
     case 'wl-pick': S.wl = b.dataset.k; renderWelcome(); break;
@@ -3962,6 +4004,7 @@ document.addEventListener('change', e => {
   if (t.id === 'sp-sport') { S.profile.sport = t.value; const cfg = sportCfg(); if (t.value === 'wrestling' && !cfg.points.includes('night')) cfg.points.push('night'); saveProfile(); fillBodyForm(); renderSports(); return; }
   if (t.id === 'sp-class') { sportCfg().weightClass = num(t.value) || ''; saveProfile(); return; }
   if (t.id === 'sp-wdate') { sportCfg().weighDate = t.value; saveProfile(); return; }
+  if (t.dataset.dash) { const {order, hide} = dashCfg(); hide[t.dataset.dash] = !t.checked; settings().dash = {order, hide}; saveProfile(); renderDashEdit(); $(`#dash-${t.dataset.dash}`)?.focus(); return; }
   if (t.id === 'cmp-a') { S.sp.cmpA = t.value; renderCompare(); return; }
   if (t.id === 'cmp-b') { S.sp.cmpB = t.value; renderCompare(); return; }
   if (t.id === 'set-creatine') { S.profile.creatine = t.checked; saveProfile(); return; }
