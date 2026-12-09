@@ -139,6 +139,6 @@ the phone, so every change is in `index.html`, `css/app.css` and `js/app.js`.
 ### After Phase 6: flat pages
 - [x] No outlined, padded boxes stacked on a screen: Today's modules, notes, the sport card, the Foods pantry card,
       dashboard rows, the plate and package cards sit on the page, divided by space and a hairline.
-- [x] Dark mode has no white outlines on controls: ghost and primary buttons, inputs, the back button, switches and
-      selected tabs use a quiet green-grey edge (`--edge`). Light mode keeps its ink outlines. Hand-drawn art,
-      the yellow + and the macro tiles are unchanged.
+- [x] No outlines on anything in either theme: buttons, inputs, chips, tabs, switches, bars, dots and picture
+      frames show by a brighter fill (`--fill`, `--fill-hi`, `--track`) instead. Only the drawings themselves (the
+      stomach, the fridge and pantry art, the SVG pictures) keep their lines.

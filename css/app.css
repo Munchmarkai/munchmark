@@ -5,7 +5,7 @@
 :root{
   /* 60 / 30 / 10: white (near-black at night) carries the page, logo green carries the brand and the controls,
      and the bright paper colors below are fills only: macro bands, dots, highlights. Text never uses them. */
-  --bg:#FFFFFF; --surface:#FFFFFF; --surface-2:#EEF3EC; --ink:#16201A; --muted:#55625A; --line:#D6DED2; --stroke:#16201A; --edge:#16201A;
+  --bg:#FFFFFF; --surface:#FFFFFF; --surface-2:#EEF3EC; --ink:#16201A; --muted:#55625A; --line:#D6DED2; --stroke:#16201A; --edge:#16201A; --fill:#E8EFE5; --fill-hi:#FFFFFF; --track:#C9D3C5;
   --accent:#2E7A4D; --accent-ink:#FFFFFF; --brand:#2E7A4D; --brand-ink:#FFFFFF; --protein:#C2283C; --carbs:#9A5B00; --fat:#17689F; --warn:#C2410C; --good:#2E7A4D;
   --label-bg:#FFFFFF; --label-ink:#111111; --shadow:3px 4px 0 var(--stroke); --paper:#FFF8E8; --fridge:#FFFFFF; --tub:#FFFFFF;
   --orange:#FF9F1C; --yellow:#FFD23F; --blue:#4CB5F5; --blue-2:#9AD8FB; --green:#6FD08C; --purple:#B79CFF; --red:#FF6B6B; --pop-ink:#16201A;
@@ -18,12 +18,12 @@
 }
 /* dark: follows the phone unless Settings says otherwise (data-theme on <html>) */
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0C110E; --surface:#1A211D; --surface-2:#252E28; --ink:#EEF3EE; --muted:#A3B0A7; --line:#344039; --edge:#56655C; --stroke:#EEF3EE;
+  --bg:#0C110E; --surface:#1A211D; --surface-2:#252E28; --ink:#EEF3EE; --muted:#A3B0A7; --line:#344039; --edge:#56655C; --fill:#2D3832; --fill-hi:#3D4A43; --track:#46534B; --stroke:#EEF3EE;
   --accent:#5DBE84; --accent-ink:#0B1A11; --brand:#1F5C3B; --brand-ink:#F2F7F2; --protein:#FF8F8F; --carbs:#FFD23F; --fat:#74C7F7; --warn:#FF9466; --good:#5DBE84;
   --label-bg:#F4F4EF; --label-ink:#111111; --shadow:3px 4px 0 #000; --paper:#F6F0DF; --fridge:#2A3530; --tub:#FFFFFF; color-scheme:dark;
 }}
 :root[data-theme="dark"]{
-  --bg:#0C110E; --surface:#1A211D; --surface-2:#252E28; --ink:#EEF3EE; --muted:#A3B0A7; --line:#344039; --edge:#56655C; --stroke:#EEF3EE;
+  --bg:#0C110E; --surface:#1A211D; --surface-2:#252E28; --ink:#EEF3EE; --muted:#A3B0A7; --line:#344039; --edge:#56655C; --fill:#2D3832; --fill-hi:#3D4A43; --track:#46534B; --stroke:#EEF3EE;
   --accent:#5DBE84; --accent-ink:#0B1A11; --brand:#1F5C3B; --brand-ink:#F2F7F2; --protein:#FF8F8F; --carbs:#FFD23F; --fat:#74C7F7; --warn:#FF9466; --good:#5DBE84;
   --label-bg:#F4F4EF; --label-ink:#111111; --shadow:3px 4px 0 #000; --paper:#F6F0DF; --fridge:#2A3530; --tub:#FFFFFF; color-scheme:dark;
 }
@@ -1324,3 +1324,90 @@ a.mrow{text-decoration:none}
 .seg button[aria-pressed="true"],.seg button[aria-selected="true"]{box-shadow:inset 0 0 0 2px var(--edge)}
 .btn.primary{border-color:var(--edge);box-shadow:2px 3px 0 var(--edge)}
 .btn.primary:active{box-shadow:none}
+
+/* no outlines anywhere: controls and tracks show by a brighter fill instead (illustrations keep their lines) */
+.card,
+.mdot,
+.mp-tab[aria-pressed="true"],
+.mp-bar i,
+.seg button[aria-pressed="true"],
+.seg button[aria-selected="true"],
+.plate,
+.toast,
+.iconbtn,
+.btn.primary,
+.btn.ghost,
+.wd-col,
+.wd-col i,
+.tabs,
+.tab-scan,
+.kn .bar,
+.nrow .bar,
+.cal-day[aria-pressed="true"],
+.cal-fill,
+.cal-drop,
+.tl-stop::before,
+.tl-pic,
+.wkl-row[aria-pressed="true"],
+.wkl-tags i,
+.pchip,
+.mtargets div,
+.pill,
+.levels button[aria-pressed="true"],
+.hist th,
+.switch input,
+.switch input::after,
+.switch input:checked,
+.update-bar,
+input[type="search"],
+.backbtn,
+.sd[aria-current="true"],
+.sd-bar,
+.ml .bar,
+.note-card,
+.sport-card,
+.nextup,
+.dl-row::before,
+.dl-dot,
+.dl-pic,
+.dl-ghost,
+.dl-nowline::before,
+.src-badge,
+.hc,
+.hc-col i,
+.hc-goal,
+.hc-dots i.hit,
+.dot-key.hit,
+.hc-dots i.miss,
+.dot-key.miss,
+.khero,
+.ktile,
+.sheet,
+.log-q input,
+.snap,
+.snap-pic,
+.ag,
+.resume,
+.log-tip,
+.log-tip::after,
+.wl-opt,
+.wl-opt[aria-checked="true"],
+.mod,
+.mod .bar.blue,
+.src-tag,
+.rb-pic,
+.rb-x,
+.rb b,
+.dash-row,
+.dash-move{border-color:transparent !important;box-shadow:none !important}
+textarea,input[type="text"],input[type="password"],input[type="number"],input[type="search"],select,.chip,.btn,.pk,.card .pk{border-color:transparent !important;box-shadow:none !important}
+.btn.ghost,.iconbtn,.backbtn,.chip,.ag,.ktile,.dash-move,textarea,input[type="text"],input[type="password"],input[type="number"],input[type="search"],select,.log-q input,.switch input{background-color:var(--fill)}
+.chip[aria-pressed="true"]{background:var(--ink)}
+.switch input:checked{background:var(--green)}
+.ml .bar,.sd-bar,.kn .bar,.nrow .bar,.mod .bar.blue,.cal-fill,.wd-col{background:var(--fill)}
+.seg{background:var(--fill)}
+.seg button[aria-pressed="true"],.seg button[aria-selected="true"],.wkl-row[aria-pressed="true"],.sd[aria-current="true"],.cal-day[aria-pressed="true"]{background:var(--fill-hi)}
+.rb b{background:var(--fill-hi)}
+.ai-opt.pick:has(input:checked){background:var(--fill);border-radius:12px;padding-inline:10px}
+.switch input:not(:checked){background:var(--track)}
+.switch input::after{background:#FFFFFF}
