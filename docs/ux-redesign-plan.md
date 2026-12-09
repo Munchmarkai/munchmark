@@ -135,3 +135,10 @@ the phone, so every change is in `index.html`, `css/app.css` and `js/app.js`.
 - [x] Find last week's nutrition and activity summary.
 - [x] Change which Today modules show, reorder them, and restore the default.
 - [x] Switch light/dark and see the same hierarchy and identity.
+
+### After Phase 6: flat pages
+- [x] No outlined, padded boxes stacked on a screen: Today's modules, notes, the sport card, the Foods pantry card,
+      dashboard rows, the plate and package cards sit on the page, divided by space and a hairline.
+- [x] Dark mode has no white outlines on controls: ghost and primary buttons, inputs, the back button, switches and
+      selected tabs use a quiet green-grey edge (`--edge`). Light mode keeps its ink outlines. Hand-drawn art,
+      the yellow + and the macro tiles are unchanged.
