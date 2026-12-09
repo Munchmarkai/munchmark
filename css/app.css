@@ -1178,3 +1178,12 @@ body.welcome .tabs,body.welcome .top{display:none}
 .wl-opt[aria-checked="true"]{background:var(--green);color:var(--pop-ink);box-shadow:var(--shadow)}
 .wl-opt[aria-checked="true"] small{color:var(--pop-ink);opacity:.85}
 .wl .linkbtn{align-self:center;padding:6px}
+
+/* ---------- a past day is always marked ----------
+   Today's bar under the week strip, and the day pill in the Log sheet and on Add food, use the same orange so a
+   past day reads the same everywhere. */
+.past-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 10px 14px;border-radius:14px;
+  background:color-mix(in oklab,var(--orange) 16%,var(--surface));border:1.5px solid color-mix(in oklab,var(--orange) 60%,var(--line));font-size:13.5px;line-height:1.35}
+.past-bar .btn{flex:none}
+.day-pill{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--surface-2);white-space:nowrap}
+.day-pill.past{background:color-mix(in oklab,var(--orange) 22%,var(--surface));border:1.5px solid color-mix(in oklab,var(--orange) 65%,var(--line));color:var(--ink)}

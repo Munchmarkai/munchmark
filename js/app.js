@@ -187,7 +187,7 @@ function calcBody(p){
   const floorHit = goal > raw && !custom && !m.fromMacros;
   return {kg, cm, bmi, bmr, tdee, goal:m.kcal, protein:m.protein, proteinLo:m.proteinLo, proteinHi:m.proteinHi, fat:m.fat, carbs:m.carbs, floorHit, custom: custom || m.fromMacros, cm_:m};
 }
-// Custom macro goals (grams) the person typed in Me → Your stats; 0 means "work it out".
+// Custom macro goals (grams) the person typed in Profile → Your stats; 0 means "work it out".
 const customMacros = p => ({p:Math.round(num(p.customProtein)) > 0 ? Math.round(num(p.customProtein)) : 0,
   c:Math.round(num(p.customCarbs)) > 0 ? Math.round(num(p.customCarbs)) : 0, f:Math.round(num(p.customFat)) > 0 ? Math.round(num(p.customFat)) : 0});
 // Splits a calorie goal into protein, carbs and fat. Any macro the person set is used as is; fat defaults to 28%
@@ -269,6 +269,9 @@ function renderToday(){
   if (S.page === 'water') renderWater(); else if (S.page === 'weight') renderWaterWeight();
   $('#day-title').textContent = relDay(date);
   $('#day-sub').textContent = isToday || date === shift(dayKey(), -1) ? longDay(date) : String(toDate(date).getFullYear());
+  // a past day is never mistaken for today: everything below, and anything logged from here, is for that day
+  const pb = $('#past-bar'); pb.hidden = isToday;
+  if (!isToday) pb.innerHTML = `<span>You’re looking at <b>${esc(longDay(date))}</b>. Anything you log now goes on that day.</span><button type="button" class="btn ghost sm" data-action="go-today">Back to today</button>`;
   $('#pg-weight').hidden = !(wwOnToday() || S.page === 'weight');
   $$('#view-today [data-pg]').forEach(el => { el.hidden = el.dataset.pg !== S.page; });
   $$('#view-today .pager [data-page]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.page === S.page)));
@@ -335,7 +338,7 @@ function renderNext(date, t, g){
   else { lead = next ? `Next: ${MEAL_LABEL[next].toLowerCase()}.` : 'Still to go:'; body = `${food.join(' and ')} to go${water ? `, plus ${water}` : ''}.`; }
   const sess = sessionsOf(S.days[date]).filter(x => x.kind !== 'rest');
   const train = sess.length && wt.extra ? ` Training adds ${int(wt.extra)} oz to today’s water.` : '';
-  const link = left > 150 ? (S.pantry.length ? `<button type="button" class="linkbtn" data-action="k-ideas">Ideas from your pantry</button>` : `<button type="button" class="linkbtn" data-action="tab" data-tab="kitchen">Ideas in your Kitchen</button>`) : '';
+  const link = left > 150 ? (S.pantry.length ? `<button type="button" class="linkbtn" data-action="k-ideas">Ideas from your pantry</button>` : `<button type="button" class="linkbtn" data-action="tab" data-tab="kitchen">Ideas in Foods</button>`) : '';
   el.innerHTML = `<div class="nextup"><p><b>${esc(lead)}</b> ${esc(body)}${esc(train)}</p>${link}</div>`;
 }
 // where a meal's numbers came from, so a photo guess doesn't read like a label
@@ -409,7 +412,7 @@ function nlistHTML(t){
     return `<li><button type="button" class="nrow ${n.limit && pct > 100 ? 'hot' : ''}" style="--c:var(--${n.color})" data-action="macro" data-macro="${n.k}"><span>${n.label}${n.limit ? ' <em>(limit)</em>' : ''}</span><span class="tnum">${n.unit === 'mg' ? int(v) : dec(v)} ${n.unit} <em>· ${Math.round(pct)}%</em>${CHEV.replace('<svg', '<svg class="kn-go"')}</span><span class="bar"><i style="width:${Math.min(100, pct)}%"></i></span></button></li>`;
   }).join('');
 }
-// Today extras people can turn on in Me: key nutrients and the weight trend
+// Today extras people can turn on in Profile: key nutrients and the weight trend
 function renderTodayOpt(date, t){
   const parts = [];
   if (settings().keynToday) parts.push(`<div class="sec"><div class="sec-head"><h2 class="h">Key nutrients</h2><span class="sub">tap one to see its foods</span></div><div class="keyn">${keynHTML(t)}</div></div>`);
@@ -928,7 +931,7 @@ function scaleBar(min, max, bands, colors, value, labels){
   const pos = Math.max(0, Math.min(100, (value - min) / (max - min) * 100));
   return `<div class="scale"><span class="scale-mark" style="left:${pos}%"></span><div class="scale-track">${bands.map(([lo, hi], i) => `<i style="flex:${hi - lo};background:${colors[i]}"></i>`).join('')}</div><div class="scale-labels">${labels.map(l => `<span>${l}</span>`).join('')}</div></div>`;
 }
-const BPAGES = [['home', 'Me'], ['stats', 'Your stats'], ['body', 'Body'], ['settings', 'App settings']];
+const BPAGES = [['home', 'Profile'], ['stats', 'Your stats'], ['body', 'Body'], ['settings', 'App settings']];
 // a dial for BMI: four bands drawn in ink, the needle on the reading
 function bmiGauge(v){
   const lo = 15, hi = 40, ang = x => Math.PI * (1 - (Math.max(lo, Math.min(hi, x)) - lo) / (hi - lo));
@@ -1186,7 +1189,7 @@ function renderWeek(){
         <div class="wk-quick tnum"><span><b>${s.loggedDays}</b>days logged</span><span><b>${s.loggedDays ? int(s.avg[0]) : '—'}</b>avg calories</span><span><b>${s.proteinDays}</b>protein in range</span></div>
         <button type="button" class="play" data-action="wk-play" ${s.loggedDays ? '' : 'disabled'}><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>${s.loggedDays ? 'Play your week' : 'Log meals to unlock'}</button></div>
       <div class="row2">${pinBtn}<button type="button" class="btn ghost sm" data-action="sp-compare">Compare weeks</button></div>
-      <p class="fine">Your recap plays as full-screen stories: each day, your averages, top foods and tips for next week. Prefer a plain report? <button type="button" class="linkbtn" data-action="wk-report">Show it here</button> or turn off story-style recaps in Me → App settings.</p>`;
+      <p class="fine">Your recap plays as full-screen stories: each day, your averages, top foods and tips for next week. Prefer a plain report? <button type="button" class="linkbtn" data-action="wk-report">Show it here</button> or turn off story-style recaps in Profile → App settings.</p>`;
     return;
   }
   if (!s.loggedDays) { body.innerHTML = `${pinBtn}<div class="empty"><b>Nothing logged this week</b><p>Log meals on a few days and this page fills in with daily totals, averages, top foods and tips.</p></div>`; return; }
@@ -1208,7 +1211,7 @@ function renderWeek(){
     </ul></div>
     ${s.topFoods.length ? `<div class="sec"><h3 class="h">Top foods</h3><div class="card"><ol class="topfoods">${s.topFoods.map(f => `<li><span>${esc(f.name)}</span><em>×${f.count}</em></li>`).join('')}</ol></div></div>` : ''}
     <div class="sec"><h3 class="h">Suggestions for next week</h3><ul class="tips">${s.suggestions.map(t => `<li class="${t.tone}"><b>${esc(t.title)}</b>${esc(t.text)}</li>`).join('')}</ul>
-    <p class="fine">Based on your goals${S.profile.sport && S.profile.sport !== 'none' ? ` and ${esc(SPORTS[S.profile.sport]?.label.toLowerCase() || 'sport')}` : ''}. Turn on your sport in Me for sport-specific tips.</p></div>`;
+    <p class="fine">Based on your goals${S.profile.sport && S.profile.sport !== 'none' ? ` and ${esc(SPORTS[S.profile.sport]?.label.toLowerCase() || 'sport')}` : ''}. Turn on your sport in Profile for sport-specific tips.</p></div>`;
 }
 
 /* ---------- pantry & meal ideas ---------- */
@@ -1285,7 +1288,7 @@ function renderPantry(){
   $('#pan-goal-line').textContent = `${int(g.calories)} kcal · P ${int(g.protein_g)} g a day`;
   for (const [id, k] of [['g-kcal','calories'],['g-p','protein_g'],['g-c','carbs_g'],['g-f','fat_g']]) { const el = $('#' + id); if (document.activeElement !== el) el.value = Math.round(g[k]); }
   const tg = targets();
-  $('#g-hint').textContent = tg.set ? `Daily totals. Your protein range is ${tg.protein_lo}–${tg.protein_hi} g (${tg.custom?.p ? 'your custom goal' : '1 g per pound of body weight'}, give or take 10%).` : 'Daily totals. Add your stats in Me for personal targets.';
+  $('#g-hint').textContent = tg.set ? `Daily totals. Your protein range is ${tg.protein_lo}–${tg.protein_hi} g (${tg.custom?.p ? 'your custom goal' : '1 g per pound of body weight'}, give or take 10%).` : 'Daily totals. Add your stats in Profile for personal targets.';
   const di = $('#diet-in'); if (document.activeElement !== di) di.value = S.profile.dietText || '';
   renderDietSum();
   renderIdeas();
@@ -1326,7 +1329,7 @@ function renderPanGem(){
 async function pantryGemini(){
   const q = $('#pan-search').value.trim(), ph = S.pan.photo;
   if (!q && !ph) { toast('Type a food or take a photo first'); $('#pan-search').focus(); return; }
-  if (!gemOn()) { toast(!navigator.onLine ? 'You’re offline. Gemini needs a connection.' : gemMode() === 'plus' ? 'Gemini is off on this phone. Turn it on in Me → App settings.' : 'Gemini comes with Munchmark Plus. See Me → App settings.'); return; }
+  if (!gemOn()) { toast(!navigator.onLine ? 'You’re offline. Gemini needs a connection.' : gemMode() === 'plus' ? 'Gemini is off on this phone. Turn it on in Profile → App settings.' : 'Gemini comes with Munchmark Plus. See Profile → App settings.'); return; }
   const st0 = S.pan.gm = {busy:true, step:q ? `Asking Gemini about “${q.slice(0, 50)}”…` : 'Asking Gemini what’s in the photo…'}; renderPanGem();
   let st;
   try {
@@ -1540,7 +1543,7 @@ function renderWater(){
     <div class="chips">${[8, 12, 16, 20, 32].map(oz => `<button type="button" class="chip" data-action="water-add" data-oz="${oz}">+${oz} oz</button>`).join('')}</div>
     <div class="fix-row"><div class="unit"><input type="number" id="water-custom" inputmode="decimal" min="0" step="any" placeholder="Other amount" aria-label="Other amount in ounces"><em>oz</em></div><button type="button" class="btn ghost sm" data-action="water-custom">Add</button></div>
     ${wbPanelHTML()}
-    <p class="fine">${last ? `Last: ${dec(last.oz)} oz at ${esc(timeOf(last.t))}${last.src ? ' (' + esc(last.src) + ')' : ''} · <button type="button" class="linkbtn" data-action="water-undo">Undo</button><br>` : ''}${g.custom ? 'Goal is the one you set in Me' : 'Goal is half your body weight in ounces'}, plus extra on practice days. Food added about ${int(foodOz)} oz of water on top.${bottles.length ? '' : ' Save your bottles under Kitchen → Containers to log one with a photo or one tap.'}</p>`;
+    <p class="fine">${last ? `Last: ${dec(last.oz)} oz at ${esc(timeOf(last.t))}${last.src ? ' (' + esc(last.src) + ')' : ''} · <button type="button" class="linkbtn" data-action="water-undo">Undo</button><br>` : ''}${g.custom ? 'Goal is the one you set in Profile' : 'Goal is half your body weight in ounces'}, plus extra on practice days. Food added about ${int(foodOz)} oz of water on top.${bottles.length ? '' : ' Save your bottles under Foods → Containers to log one with a photo or one tap.'}</p>`;
   const slot = el.querySelector('#glass');
   if (glass) slot.append(glass); else slot.innerHTML = glassHTML();
   updateGlass(slot.firstElementChild, list.map((x, i) => ({oz:x.oz, time:timeOf(x.t), sel:S.wSel === date + ':' + i})), g.goal);
@@ -1708,18 +1711,18 @@ function renderWaterWeight(){
   if (!num(morning) && date === dayKey()) tips.push('Weigh yourself each morning after the bathroom, before eating or drinking.');
   if (!(day.checkins || []).length && sportOn()) tips.push('Do a check-in (the + button, then Check-in): bathroom trips and pee color sharpen the gut and hydration parts.');
   if (!day.practice?.minutes && SPORTS[S.profile.sport]?.kind !== 'none' && S.profile.sport) tips.push('Log practice (and weights before and after) so sweat and carb burn count.');
-  if (S.profile.sex === 'female' && !S.profile.cycleStart) tips.push('Add your cycle in Me → Water-weight factors to include the monthly swing.');
+  if (S.profile.sex === 'female' && !S.profile.cycleStart) tips.push('Add your cycle in Profile → Water-weight factors to include the monthly swing.');
   if (!est.calibration) tips.push(`${Math.max(0, 10 - weighDays)} more morning weigh-ins and it learns how strongly your body reacts to each factor.`);
   const eatenShare = T(date).calories / (targets().calories || 2000), lateDay = new Date().getHours() >= 19;
   const fc = isToday && est.forecast && (eatenShare >= 0.5 || lateDay) ? est.forecast : null, flab = fc && bloatLabel(fc.total);
   // the number a scale would show: the person's usual weight plus today's water swing
-  const usual = est.trend || num(S.profile.weightLb) || null, usualFrom = est.trend ? 'smoothed from your morning weigh-ins' : 'the weight saved in Me';
+  const usual = est.trend || num(S.profile.weightLb) || null, usualFrom = est.trend ? 'smoothed from your morning weigh-ins' : 'the weight saved in Profile';
   const shown = usual ? lb1(usual + est.total) : sgn(est.total);
   el.innerHTML = `<div class="sec-head"><h2 class="h">Water weight</h2><span class="sub">rough estimate</span></div>
     <div class="tum-sum">
       <button type="button" class="scale-btn" data-action="ww-why" aria-expanded="${!!S.wwOpen}" aria-label="Estimated scale reading ${shown} pounds. ${S.wwOpen ? 'Hide' : 'Show'} what is behind it">${scaleSVG(shown)}</button>
       <p class="scale-line tnum"><span class="pill ww-${lab.tone}">${lab.label}</span><span>${usual ? `${sgn(est.total)} lb of water on your usual ${lb1(usual)}` : `lb of water ${isToday ? 'this' : 'that'} morning vs your normal`}</span></p>
-      <p class="tap-hint">${S.wwOpen ? 'Tap the scale to hide this.' : usual ? 'What the scale would likely show this morning. Tap it to see why.' : 'Save your weight in Me to see a full scale number. Tap the scale to see why.'}</p>
+      <p class="tap-hint">${S.wwOpen ? 'Tap the scale to hide this.' : usual ? 'What the scale would likely show this morning. Tap it to see why.' : 'Save your weight in Profile to see a full scale number. Tap the scale to see why.'}</p>
     </div>
     ${S.wwOpen ? `${usual ? `<p class="ww-start tnum">It starts from your usual <b>${lb1(usual)} lb</b> (${usualFrom}), then adds or takes off water for each of these:</p>` : ''}
       ${comps.length ? `<ul class="ww-why">${comps.map(([k, v]) => `<li><b>${esc(COMPONENT_LABEL[k] || k)}</b><span class="amt tnum ${v < 0 ? 'neg' : 'pos'}">${sgn(v)} lb</span><p>${esc(wwWhy(k, v, est, isToday))}</p></li>`).join('')}</ul>` : '<p class="fine">Nothing unusual: food, drinks and training look like your normal week, so the estimate stays at your usual weight.</p>'}` : ''}
@@ -1894,7 +1897,7 @@ async function recipeGemini(){
   const e = S.ml.edit; if (!e) return;
   const q = String($('#r-text')?.value || $('#r-search')?.value || '').trim();
   if (!q) { toast('Type the ingredients first'); $('#r-text')?.focus(); return; }
-  if (!gemOn()) { toast(!navigator.onLine ? 'You’re offline. Gemini needs a connection.' : gemMode() === 'plus' ? 'Gemini is off on this phone. Turn it on in Me → App settings.' : 'Gemini comes with Munchmark Plus. See Me → App settings.'); return; }
+  if (!gemOn()) { toast(!navigator.onLine ? 'You’re offline. Gemini needs a connection.' : gemMode() === 'plus' ? 'Gemini is off on this phone. Turn it on in Profile → App settings.' : 'Gemini comes with Munchmark Plus. See Profile → App settings.'); return; }
   e.text = q; e.gm = true; e.msg = null; renderMeals();
   try {
     const r = await G.foodFromText({...gemAuth(), text:q}); noteModel(r);
@@ -2132,8 +2135,8 @@ const wkLabel = s => { const cur = weekStart(dayKey()); return s === cur ? 'This
 function renderSports(){
   const el = $('#sports-body'); if (!el) return;
   const sp = S.sp;
-  $('#sp-back-lbl').textContent = sp.from === 'week' ? 'History' : sp.from === 'body' ? 'Me' : 'Today';
-  if (!sportOn() && !sp.setup) { el.innerHTML = spNav() + practiceHTML(sp.date) + hrHTML() + activityHTML(sp.date) + '<p class="fine">Play a sport? Turn it on in Me for weigh-ins, check-ins, practice-day water and a weight-class plan.</p>'; return; }
+  $('#sp-back-lbl').textContent = sp.from === 'week' ? 'History' : sp.from === 'body' ? 'Profile' : 'Today';
+  if (!sportOn() && !sp.setup) { el.innerHTML = spNav() + practiceHTML(sp.date) + hrHTML() + activityHTML(sp.date) + '<p class="fine">Play a sport? Turn it on in Profile for weigh-ins, check-ins, practice-day water and a weight-class plan.</p>'; return; }
   const cfg = sportCfg();
   const views = [['day','Today'],['checkin','Check-in'],['history','History'],['compare','Compare']];
   const setup = !cfg.done || sp.setup;
@@ -2818,7 +2821,7 @@ function renderTypeExtra(){
   let html = labelCardHTML() + gmSectionHTML(S.gm.type, 'type', 'Gemini found');
   if (o.busy) html += `<div class="recbox"><span><span class="spin"></span> <b>Searching online for “${esc(o.q)}”…</b></span></div>`;
   else if (o.items) {
-    const errs = [o.errors.includes('fdc-rate') ? 'USDA’s shared key is busy right now; add your own free key in Me → App settings.' : o.errors.includes('fdc-key') ? 'USDA didn’t accept the key in Me → App settings. Check it, or clear it to use Munchmark’s.' : o.errors.includes('fdc') ? 'USDA FoodData Central didn’t answer.' : '', o.errors.includes('off') ? 'Open Food Facts didn’t answer.' : ''].filter(Boolean);
+    const errs = [o.errors.includes('fdc-rate') ? 'USDA’s shared key is busy right now; add your own free key in Profile → App settings.' : o.errors.includes('fdc-key') ? 'USDA didn’t accept the key in Profile → App settings. Check it, or clear it to use Munchmark’s.' : o.errors.includes('fdc') ? 'USDA FoodData Central didn’t answer.' : '', o.errors.includes('off') ? 'Open Food Facts didn’t answer.' : ''].filter(Boolean);
     html += `<div class="sec"><div class="sec-head"><h2 class="h">Online results</h2><span class="sub">“${esc(o.q)}”</span></div>
       ${errs.length ? `<p class="notice">${esc(errs.join(' '))}</p>` : ''}
       ${o.items.length ? `<ul class="results">${o.items.map((r, i) => onlineRowHTML(r, i, 'type')).join('')}</ul>` : '<p class="fine">No online matches.</p>'}
@@ -2862,7 +2865,7 @@ function gemErrText(e){
   if (e && e.shared && e.kind === 'net') return 'Couldn’t reach the Munchmark Plus server.';
   if (e && e.shared && e.kind === 'rate') return e.daily ? 'Gemini’s limit for today is used up. More tomorrow.' : 'Gemini got too many requests this minute. Try again shortly.';
   switch (e && e.kind) {
-    case 'key': return 'Gemini didn’t accept your key. Check it in Me → App settings.';
+    case 'key': return 'Gemini didn’t accept your key. Check it in Profile → App settings.';
     case 'rate': return e.daily ? 'Gemini’s free daily limit is used up. It resets at midnight Pacific time.' : 'Gemini got too many requests this minute. Try again shortly.';
     case 'region': return 'Gemini isn’t available where you are.';
     case 'blocked': return 'Gemini wouldn’t look at this one.';
@@ -2932,7 +2935,7 @@ function plusBuyHTML(cls = 'btn primary sm'){
 }
 // the free on-device recognizer, or Gemini with Munchmark Plus
 function choiceHTML(ctx){
-  return `<div class="recbox aichoice"><span><b>Two ways to recognize food</b><br><span class="sub">Pick one. You can switch anytime in Me → App settings.</span></span>
+  return `<div class="recbox aichoice"><span><b>Two ways to recognize food</b><br><span class="sub">Pick one. You can switch anytime in Profile → App settings.</span></span>
     <div class="ai-opts">
       <div class="ai-opt"><span><b>On-device</b> <span class="tag">Free</span></span><small>Runs on this phone. Private and works offline, but rougher on brands, restaurant food and portions.</small>
         <button type="button" class="btn ghost sm" data-action="ai-choose" data-v="device" data-ctx="${ctx}">Use free on-device</button></div>
@@ -2942,7 +2945,7 @@ function choiceHTML(ctx){
 }
 function consentHTML(ctx){
   const what = ctx === 'photo' ? 'this photo and your details' : ctx === 'eo' ? 'menu photos and restaurant names' : 'what you typed';
-  return `<div class="recbox gm-ask"><span><b>Recognize with Google Gemini?</b><br><span class="sub">Munchmark Plus sends ${what} to Google Gemini through Munchmark’s server. On Plus, Google’s paid tier doesn’t use it to improve its products. Google’s terms allow this only for people 18 or older. You can change this in Me → App settings. <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></span></span>
+  return `<div class="recbox gm-ask"><span><b>Recognize with Google Gemini?</b><br><span class="sub">Munchmark Plus sends ${what} to Google Gemini through Munchmark’s server. On Plus, Google’s paid tier doesn’t use it to improve its products. Google’s terms allow this only for people 18 or older. You can change this in Profile → App settings. <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></span></span>
     <div class="row2"><button type="button" class="btn primary sm" data-action="gm-consent" data-v="1" data-ctx="${ctx}">I’m 18+, use Gemini</button><button type="button" class="btn ghost sm" data-action="gm-consent" data-v="0" data-ctx="${ctx}">Keep on-device</button></div></div>`;
 }
 function gemNote(){ return String($('#photo-desc')?.value ?? S.desc.text ?? '').split(/[,;\n]+/).map(x => x.trim()).filter(c => c && pantryTagged(c) == null).join(', ').slice(0, 400); }
@@ -2970,7 +2973,7 @@ async function geminiText(q){
   if (!gemOn()) {
     if (sharedAsk()) { S.gm.type = {consent:true, q}; renderTypeExtra(); return; }
     if (choiceAsk()) { S.gm.type = {choice:true, q}; renderTypeExtra(); return; }
-    toast(!navigator.onLine ? 'You’re offline. Gemini needs a connection.' : gemMode() === 'plus' ? 'Gemini is off on this phone. Turn it on in Me → App settings.' : 'Gemini comes with Munchmark Plus. See Me → App settings.'); return;
+    toast(!navigator.onLine ? 'You’re offline. Gemini needs a connection.' : gemMode() === 'plus' ? 'Gemini is off on this phone. Turn it on in Profile → App settings.' : 'Gemini comes with Munchmark Plus. See Profile → App settings.'); return;
   }
   const st0 = {busy:true, q, step:`Asking Gemini about “${q.length > 60 ? q.slice(0, 58) + '…' : q}”…`};
   S.gm.type = st0; renderTypeExtra();
@@ -3080,7 +3083,7 @@ function mfFromLink(h){
   history.replaceState(null, '', location.pathname + location.search);
   if (MF.cleanCode(m[1]) === mfCode()) { toast('Already connected to MatFuel.'); return; }
   if (!MF.validCode(m[1])) { toast('That MatFuel link doesn’t look right. Try Connect in MatFuel again.'); return; }
-  if (confirm('Connect to MatFuel? Foods, water and morning weigh-ins you log here (the last 7 days) will be sent to MatFuel’s team server so they show up in MatFuel. You can turn it off in Me → MatFuel.')) mfConnect(m[1]);
+  if (confirm('Connect to MatFuel? Foods, water and morning weigh-ins you log here (the last 7 days) will be sent to MatFuel’s team server so they show up in MatFuel. You can turn it off in Profile → MatFuel.')) mfConnect(m[1]);
 }
 const shortDate = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'}); };
 function renderGemStatus(kcal){
@@ -3243,14 +3246,14 @@ function recentFoods(n){
 const CAM_BIG = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 16h8l3.5-5h11L33 16h8v22H7z" fill="var(--yellow)" stroke="#16201A" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="26.5" r="7.5" fill="var(--blue-2)" stroke="#16201A" stroke-width="3"/><circle cx="21.5" cy="24" r="2" fill="#fff"/></svg>';
 function renderLogSheet(){
   const date = S.viewDate, day = S.days[date] || {}, recent = recentFoods(6), bottles = containers('bottle').slice(0, 2), w = day.weights?.morning || '';
-  $('#log-body').innerHTML = `<div class="sheet-head"><h2 id="log-title">Log</h2><span class="sub">${esc(relDay(date))}</span><button type="button" class="iconbtn" data-action="log-close" aria-label="Close">${X_SVG}</button></div>
+  $('#log-body').innerHTML = `<div class="sheet-head"><h2 id="log-title">Log</h2>${date === dayKey() ? '<span class="sub">Today</span>' : `<span class="day-pill past">${esc(relDay(date))}</span>`}<button type="button" class="iconbtn" data-action="log-close" aria-label="Close">${X_SVG}</button></div>
     <div class="chips" role="group" aria-label="Meal">${MEALS.map(([k, l]) => `<button type="button" class="chip" data-action="log-meal" data-meal="${k}" aria-pressed="${S.meal === k}">${l}</button>`).join('')}</div>
     ${S.plate.length ? `<button type="button" class="resume" data-action="log-go">Finish your plate: ${S.plate.length} item${S.plate.length === 1 ? '' : 's'} waiting ${CHEV}</button>` : ''}
     <form class="log-q" data-form="log-type"><input type="text" id="log-q" autocomplete="off" enterkeyhint="go" placeholder="Type it: 2 eggs and toast, a Big Mac…" aria-label="Type what you ate"><button type="submit" class="btn primary sm">Add</button></form>
     <button type="button" class="snap" data-action="log-snap"><span class="snap-pic">${CAM_BIG}</span><span><b>Snap it</b><small>A plate, a package, a nutrition label or a menu. Munchmark works out which.</small></span></button>
     <div class="snap-row"><button type="button" class="btn ghost sm" data-action="log-go" data-mode="barcode">Barcode</button><button type="button" class="btn ghost sm" data-action="log-label">Nutrition label</button><button type="button" class="btn ghost sm" data-action="log-gallery">From gallery</button></div>
     ${recent.length ? `<div class="sec"><div class="sec-head"><h3 class="h">Again</h3><span class="sub">one tap logs it</span></div><div class="again">${recent.map(r => `<button type="button" class="ag" data-action="log-again" data-date="${r.date}" data-id="${esc(r.id)}"><b>${esc(r.name)}</b><small class="tnum">${int(r.kcal)} kcal</small></button>`).join('')}</div></div>` : ''}
-    <button type="button" class="flink" data-action="tab" data-tab="kitchen"><span>Saved meals, pantry and eating out are in Kitchen</span>${CHEV}</button>
+    <button type="button" class="flink" data-action="tab" data-tab="kitchen"><span>Saved meals, pantry and eating out are in Foods</span>${CHEV}</button>
     <div class="sec"><h3 class="h">Water</h3><div class="chips">${[8, 16].map(oz => `<button type="button" class="chip" data-action="water-add" data-oz="${oz}">+${oz} oz</button>`).join('')}${bottles.map(c => `<button type="button" class="chip bottle" data-action="wb-full" data-id="${esc(c.id)}">${c.photos?.[0] ? `<img src="${esc(c.photos[0])}" alt="">` : ''}+ ${esc(c.name)}</button>`).join('')}<button type="button" class="chip" data-action="log-water">More…</button></div></div>
     <div class="sec"><h3 class="h">You</h3>
       <form class="log-q" data-form="log-weight"><div class="unit"><input type="number" id="log-wt" inputmode="decimal" step="0.1" min="0" value="${esc(w)}" placeholder="Morning weight" aria-label="Morning weight in pounds"><em>lb</em></div><button type="submit" class="btn ghost sm">${w ? 'Update' : 'Save'}</button></form>
@@ -3261,17 +3264,22 @@ function openLog(opts = {}){
   if (opts.meal) S.meal = opts.meal; else if (!S.plate.length && S.viewDate === dayKey()) S.meal = defaultMeal();
   settings().tipSeen = true; saveProfile(); showTip();
   renderLogSheet(); $('#log-sheet').hidden = false; document.body.classList.add('sheet-open');
-  history.pushState({sheet:1}, '');
+  pushEntry('sheet');
   setTimeout(() => (opts.focus === 'weight' ? $('#log-wt') : $('#log-body .sheet-head .iconbtn'))?.focus(), 60);
 }
-function closeLog(fromPop){
+// fromPop: the phone's back button already took the sheet's history entry. nav: a screen change follows, so the
+// entry is handed to it (setTab keeps it for a sub-screen, or drops it for a tab) instead of going back now.
+function closeLog(fromPop, nav){
   if ($('#log-sheet').hidden) return;
   $('#log-sheet').hidden = true; document.body.classList.remove('sheet-open');
-  if (!fromPop && history.state?.sheet) history.back();
+  if (fromPop || history.state?.mm !== 'sheet') return;
+  if (nav) history.replaceState({mm:'sub'}, '');
+  else { skipPop = true; hDepth = Math.max(0, hDepth - 1); history.back(); }
 }
 // the add-food screen, opened from the sheet in one of its ways
-function goScan(mode){ closeLog(); if (mode) S.mode = mode; setTab('scan'); }
-function scanFor(){ const el = $('#scan-for'); if (el) el.innerHTML = `Adding to <b>${esc(relDay(S.viewDate))} · ${esc(MEAL_LABEL[S.meal] || 'Snack')}</b>`; }
+function goScan(mode){ closeLog(false, true); if (mode) S.mode = mode; setTab('scan'); }
+function scanFor(){ const el = $('#scan-for'); if (!el) return; const d = S.viewDate, past = d !== dayKey();
+  el.innerHTML = `Adding to ${past ? `<span class="day-pill past">${esc(relDay(d))}</span> <b>· ` : `<b>Today · `}${esc(MEAL_LABEL[S.meal] || 'Snack')}</b>`; }
 // first run: a pointer to the + until it's been opened once
 function showTip(){
   const el = $('#log-tip'); if (!el) return;
@@ -3410,7 +3418,7 @@ function renderWelcome(){
     <svg class="wl-mark" viewBox="0 0 120 120" aria-hidden="true"><defs><mask id="wl-bite" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120"><rect width="120" height="120" fill="#fff"/><circle cx="79.5" cy="11.8" r="14" fill="#000"/><circle cx="96.8" cy="23.2" r="14" fill="#000"/><circle cx="108.2" cy="40.5" r="14" fill="#000"/></mask></defs><circle cx="60" cy="60" r="50" fill="currentColor" mask="url(#wl-bite)"/><path class="mark-check" d="M34 62 L51 78 L81 46" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <h1>What should Munchmark help you with?</h1>
     <div class="wl-opts" role="radiogroup" aria-label="What you want help with">${AIMS.map(([k, t, d]) => `<button type="button" class="wl-opt" role="radio" data-action="wl-pick" data-k="${k}" aria-checked="${S.wl === k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>
-    <p class="fine">You can change this any time in Me.</p>
+    <p class="fine">You can change this any time in Profile.</p>
     <button type="button" class="btn primary wide" data-action="wl-go" ${S.wl ? '' : 'disabled'}>Continue</button>
     <button type="button" class="linkbtn" data-action="wl-skip">Skip for now: start at ${int(targets().calories)} kcal</button></div>`;
 }
@@ -3444,9 +3452,34 @@ function setTab(t){
   if (t === 'pantry') { renderPantry(); if (S.rec.state === 'unknown') checkRecognizer(); }
   if (t !== 'scan' && S.bcTarget && t !== 'pantry') S.bcTarget = null;
   showTip();
+  syncHistory();
   window.scrollTo({top:0});
 }
-/* ---------- light / dark ---------- */
+/* ---------- one way back ----------
+   Every screen below a tab has a parent: Add food, a nutrient and the calendar go back to Today; saved meals, pantry,
+   eating out and containers to Foods; a Profile page to Profile; training to wherever it was opened from. The on-screen
+   back button and the phone's back button both go there. A sub-screen holds one history entry and the Log sheet
+   one more, so the phone's back button never leaves the app from inside it. */
+let hDepth = 0, skipPop = false;
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+function parentOf(t){
+  if (['scan', 'macro', 'cal'].includes(t)) return 'today';
+  if (['meals', 'containers', 'eatout', 'pantry'].includes(t)) return 'kitchen';
+  if (t === 'sports') return S.sp.from === 'week' ? 'week' : S.sp.from === 'body' ? 'body' : 'today';
+  if (t === 'body' && S.bpage && S.bpage !== 'home') return 'body';
+  return null;
+}
+function pushEntry(kind){ history.pushState({mm:kind}, ''); hDepth++; }
+function syncHistory(){
+  if (parentOf(S.tab)) { if (history.state?.mm !== 'sub') pushEntry('sub'); }
+  else if (hDepth) { skipPop = true; history.go(-hDepth); hDepth = 0; }
+}
+function goUp(){
+  const t = S.tab, up = parentOf(t); if (!up) return;
+  if (t === 'sports') S.sp.setup = false;
+  if (t === 'body') S.bpage = 'home';
+  setTab(up);
+}
 function applyTheme(pick){
   const t = pick === 'light' || pick === 'dark' ? pick : 'auto', root = document.documentElement;
   if (t === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t);
@@ -3456,8 +3489,13 @@ function applyTheme(pick){
   $$('[data-theme-pick]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themePick === t)));
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyTheme(settings().theme));
-// the phone's back button closes a color's page instead of leaving the app
-window.addEventListener('popstate', () => { if (!$('#log-sheet').hidden) { closeLog(true); return; } if (S.tab === 'macro' || S.tab === 'cal') setTab('today'); });
+// the phone's back button closes the Log sheet, then climbs one screen at a time, instead of leaving the app
+window.addEventListener('popstate', () => {
+  if (skipPop) { skipPop = false; return; }
+  hDepth = Math.max(0, hDepth - 1);
+  if (!$('#log-sheet').hidden) { closeLog(true); return; }
+  goUp();
+});
 let toastT;
 function toast(msg){ const el = $('#toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600); }
 
@@ -3468,7 +3506,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-action]'); if (!b) return;
   const a = b.dataset.action;
   switch (a) {
-    case 'tab': closeLog(); if (b.dataset.tab === 'body' && b.closest('.tabs')) S.bpage = 'home'; setTab(b.dataset.tab); break;
+    case 'tab': closeLog(false, true); if (b.dataset.tab === 'body' && b.closest('.tabs')) S.bpage = 'home'; setTab(b.dataset.tab); break;
     // the Log sheet and the ways out of it
     case 'log-open': openLog({meal:b.dataset.meal, focus:b.dataset.focus}); break;
     case 'log-close': closeLog(); break;
@@ -3477,30 +3515,31 @@ document.addEventListener('click', e => {
     case 'log-gallery': goScan('photo'); $('#in-gal').click(); break;
     case 'log-label': goScan('type'); pickImage(f => scanLabel(f), true); break;
     case 'log-go': goScan(b.dataset.mode || ''); if (b.dataset.mode === 'barcode') bcStart(); break;
-    case 'log-water': closeLog(); S.page = 'water'; S.wwPeek = false; setTab('today'); break;
+    case 'log-water': closeLog(false, true); S.page = 'water'; S.wwPeek = false; setTab('today'); break;
     case 'log-again': {
       const src = S.days[b.dataset.date]?.entries?.find(x => x.id === b.dataset.id); if (!src) break;
       const d = S.viewDate, day = dayOf(d), again = {...clone(src), id:uid(), time:new Date().toISOString(), meal:S.meal};
       day.entries = (day.entries || []).concat([again]); const drank = addDrinkWater(day, again);
-      saveDay(d); store.persist(); closeLog(); S.page = 'food'; setTab('today');
+      saveDay(d); store.persist(); closeLog(false, true); S.page = 'food'; setTab('today');
       toast(`Logged ${again.name} · ${int(entryTotals(again).calories)} kcal${drank ? ` · ${dec(drank)} oz water` : ''}`); break; }
-    case 'scan-back': setTab('today'); break;
+    case 'scan-back': case 'go-up': goUp(); break;
+    case 'go-today': S.viewDate = dayKey(); S.open = null; S.wSel = null; renderToday(); window.scrollTo({top:0}); break;
     case 'ww-open': S.page = 'weight'; S.wwPeek = true; S.wwOpen = true; renderToday(); $('#view-today .hero')?.scrollIntoView({block:'start', behavior: reduced() ? 'auto' : 'smooth'}); break;
     case 'guess-ok': settings().guessOk = true; saveProfile(); renderToday(); break;
     // training, from Today, History, Me or the Log sheet
-    case 'sp-go': { const v = b.dataset.v; closeLog(); S.sp.from = S.tab === 'week' ? 'week' : S.tab === 'body' ? 'body' : 'today';
+    case 'sp-go': { const v = b.dataset.v; closeLog(false, true); S.sp.from = S.tab === 'week' ? 'week' : S.tab === 'body' ? 'body' : 'today';
       if (v === 'setup') { S.sp.setup = true; S.sp.view = 'day'; } else { S.sp.view = v; S.sp.setup = false; if (v === 'day' || v === 'checkin') S.sp.date = S.viewDate; }
       setTab('sports'); break; }
-    case 'sp-back': S.sp.setup = false; setTab(S.sp.from === 'week' ? 'week' : S.sp.from === 'body' ? 'body' : 'today'); break;
+    case 'sp-back': goUp(); break;
     // Me
-    case 'me-page': { closeLog(); S.bpage = b.dataset.bpage || 'home'; setTab('body'); const id = b.dataset.scroll; if (id) setTimeout(() => $('#' + id)?.scrollIntoView({block:'start'}), 30); break; }
+    case 'me-page': { closeLog(false, true); S.bpage = b.dataset.bpage || 'home'; setTab('body'); const id = b.dataset.scroll; if (id) setTimeout(() => $('#' + id)?.scrollIntoView({block:'start'}), 30); break; }
     // History
     case 'hist-range': S.hist.range = b.dataset.r; renderHistory(); break;
     case 'hist-f': S.hist.off[b.dataset.f] = !S.hist.off[b.dataset.f]; renderHistory(); break;
     case 'hist-day': S.viewDate = b.dataset.date; S.open = null; S.page = 'food'; setTab('today'); break;
     // Kitchen
     case 'k-pantry-scan': setTab('pantry'); $('#in-pcam').click(); break;
-    case 'k-ideas': closeLog(); setTab('pantry'); makeIdeas('ideas'); setTimeout(() => $('#pan-out')?.scrollIntoView({block:'start'}), 60); break;
+    case 'k-ideas': closeLog(false, true); setTab('pantry'); makeIdeas('ideas'); setTimeout(() => $('#pan-out')?.scrollIntoView({block:'start'}), 60); break;
     case 'k-cook': S.ml.edit = newRecipe(); S.ml.log = null; setTab('meals'); break;
     case 'k-log': S.ml.edit = null; setTab('meals'); openPortion(b.dataset.id); break;
     case 'k-myfoods': S.kAll = true; renderKitchenLists(); $('#k-mine-sec').hidden = false; $('#k-mine-sec').scrollIntoView({block:'start'}); if (!S.myFoods.length) toast('Scan a nutrition label (+ → Nutrition label) and it’s saved here'); break;
@@ -3509,18 +3548,18 @@ document.addEventListener('click', e => {
     case 'wl-pick': S.wl = b.dataset.k; renderWelcome(); break;
     case 'wl-go': finishWelcome(S.wl); break;
     case 'wl-skip': finishWelcome(null); break;
-    case 'macro': { const was = S.tab; S.macro = b.dataset.macro; if (was !== 'macro') history.pushState({macro:1}, ''); setTab('macro'); break; }
-    case 'macro-back': if (history.state?.macro) history.back(); else setTab('today'); break;
-    case 'macro-entry': S.open = b.dataset.id; S.confirmDel = null; if (history.state?.macro) history.replaceState(null, ''); setTab('today'); document.querySelector(`[data-action="entry-toggle"][data-id="${CSS.escape(b.dataset.id)}"]`)?.scrollIntoView({block:'center'}); break;
+    case 'macro': S.macro = b.dataset.macro; setTab('macro'); break;
+    case 'macro-back': goUp(); break;
+    case 'macro-entry': S.open = b.dataset.id; S.confirmDel = null; setTab('today'); document.querySelector(`[data-action="entry-toggle"][data-id="${CSS.escape(b.dataset.id)}"]`)?.scrollIntoView({block:'center'}); break;
     case 'theme': settings().theme = b.dataset.themePick; saveProfile(); applyTheme(settings().theme); break;
     // the arrows page between the stomach, the water glass and the scale; days are picked from the calendar
     case 'page-prev': case 'page-next': { const i = PAGES.indexOf(S.page) + (a === 'page-next' ? 1 : -1); S.page = PAGES[(i + PAGES.length) % PAGES.length]; renderToday(); window.scrollTo({top:0}); break; }
     case 'page': S.page = b.dataset.page; S.wwPeek = false; if (S.tab !== 'today') setTab('today'); else { renderToday(); if (b.closest('.dl')) $('#view-today .hero')?.scrollIntoView({block:'start', behavior: reduced() ? 'auto' : 'smooth'}); } break;
-    case 'bpage-prev': case 'bpage-next': { const i = BPAGES.findIndex(x => x[0] === S.bpage) + (a === 'bpage-next' ? 1 : -1); S.bpage = BPAGES[(i + BPAGES.length) % BPAGES.length][0]; renderBody(); window.scrollTo({top:0}); break; }
-    case 'bpage': S.bpage = b.dataset.bpage; renderBody(); break;
-    case 'cal-open': S.cal.month = S.viewDate.slice(0, 7); history.pushState({macro:1}, ''); setTab('cal'); break;
+    case 'bpage-prev': case 'bpage-next': { const i = BPAGES.findIndex(x => x[0] === S.bpage) + (a === 'bpage-next' ? 1 : -1); S.bpage = BPAGES[(i + BPAGES.length) % BPAGES.length][0]; renderBody(); syncHistory(); window.scrollTo({top:0}); break; }
+    case 'bpage': S.bpage = b.dataset.bpage; renderBody(); syncHistory(); break;
+    case 'cal-open': S.cal.month = S.viewDate.slice(0, 7); setTab('cal'); break;
     case 'cal-month': { const [y, m] = S.cal.month.split('-').map(Number); const d = new Date(y, m - 1 + Number(b.dataset.d), 1); const k = dayKey(d).slice(0, 7); if (k <= dayKey().slice(0, 7)) { S.cal.month = k; renderCal(); } break; }
-    case 'cal-day': S.viewDate = b.dataset.date; S.open = null; S.wSel = null; if (history.state?.macro) history.back(); else setTab('today'); break;
+    case 'cal-day': S.viewDate = b.dataset.date; S.open = null; S.wSel = null; setTab('today'); break;
     case 'day-pick': S.viewDate = b.dataset.date; S.open = null; renderToday(); break;
     case 'entry-toggle': S.open = S.open === b.dataset.id ? null : b.dataset.id; S.confirmDel = null; renderToday(); break;
     case 'entry-mult': { const en = S.days[S.viewDate]?.entries.find(x => x.id === b.dataset.id); if (en) { en.mult = Number(b.dataset.m); (S.days[S.viewDate].water || []).forEach(w => { if (w.entry === en.id && w.baseOz) w.oz = Math.round(w.baseOz * en.mult * 2) / 2; }); saveDay(S.viewDate); renderToday(); } break; }
@@ -3615,7 +3654,7 @@ document.addEventListener('click', e => {
     case 'r-gem': recipeGemini(); break;
     case 'r-barcode': S.bcTarget = 'recipe'; S.mode = 'barcode'; setTab('scan'); bcMsg('Scanning for your meal. The item goes into the meal you’re building, not your log.'); break;
     case 'pan-barcode': S.bcTarget = 'pantry'; S.mode = 'barcode'; setTab('scan'); bcMsg('Scanning for your pantry. The item goes to your pantry, not your log.'); break;
-    case 'pan-usebody': S.profile.planGoals = {}; saveProfile(); renderPantry(); if (S.pan.ideas || S.pan.plan) makeIdeas(S.pan.mode); toast(targets().set ? 'Using your targets from Me' : 'Add your stats in Me for personal targets'); break;
+    case 'pan-usebody': S.profile.planGoals = {}; saveProfile(); renderPantry(); if (S.pan.ideas || S.pan.plan) makeIdeas(S.pan.mode); toast(targets().set ? 'Using your targets from Profile' : 'Add your stats in Profile for personal targets'); break;
     case 'pan-ideas': makeIdeas('ideas'); break;
     case 'pan-day': makeIdeas('day'); break;
     case 'idea-log': { const idea = (S.pan.logList || [])[Number(b.dataset.idx)]; if (idea) logIdea(idea, b.dataset.slot || null); break; }
@@ -3662,7 +3701,7 @@ document.addEventListener('click', e => {
       break; }
     case 'ai-choose': {
       const v = b.dataset.v;
-      if (v === 'device') { setAiChoice('device'); toast('Using the free on-device recognizer. Switch anytime in Me → App settings.'); if (b.dataset.ctx === 'eo') renderMeals(); }
+      if (v === 'device') { setAiChoice('device'); toast('Using the free on-device recognizer. Switch anytime in Profile → App settings.'); if (b.dataset.ctx === 'eo') renderMeals(); }
       else { setAiChoice('plus'); if (b.dataset.ctx === 'eo') renderMeals(); S.bpage = 'settings'; setTab('body'); requestAnimationFrame(() => { const f = $('#set-plus'); f?.scrollIntoView({behavior:reduced() ? 'auto' : 'smooth', block:'center'}); f?.focus({preventScroll:true}); }); }
       break; }
     case 'plus-soon': toast('Munchmark Plus is coming soon. The on-device recognizer is free in the meantime.'); break;

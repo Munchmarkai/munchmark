@@ -54,6 +54,7 @@
       <button type="button" class="iconbtn" data-action="cal-open" aria-label="Calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button>
     </div>
     <div class="strip" id="strip" role="group" aria-label="Last 7 days"></div>
+    <div class="past-bar" id="past-bar" role="status" hidden></div>
     <div id="first-card" hidden></div>
     <div class="hero">
       <div class="pager" role="tablist" aria-label="Food or water">
@@ -93,7 +94,7 @@
 
   <!-- ADD FOOD -->
   <section class="view" id="view-scan" aria-label="Add food" hidden>
-    <div class="subhead"><button type="button" class="backbtn" data-action="scan-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Back</button><span class="sub" id="scan-for"></span></div>
+    <div class="subhead"><button type="button" class="backbtn" data-action="scan-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Today</button><span class="sub" id="scan-for"></span></div>
     <div class="seg modes" role="tablist" aria-label="How to add food">
       <button type="button" role="tab" data-action="mode" data-mode="photo">Photo</button>
       <button type="button" role="tab" data-action="mode" data-mode="barcode">Barcode</button>
@@ -208,7 +209,7 @@
 
   <!-- MEALS -->
   <section class="view" id="view-meals" aria-label="Saved meals" hidden>
-    <div class="subhead"><button type="button" class="backbtn" data-action="tab" data-tab="kitchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Kitchen</button></div>
+    <div class="subhead"><button type="button" class="backbtn" data-action="tab" data-tab="kitchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Foods</button></div>
     <div class="seg modes" role="tablist" aria-label="Meals">
       <button type="button" role="tab" data-action="tab" data-tab="meals" aria-selected="true">My meals</button>
       <button type="button" role="tab" data-action="tab" data-tab="eatout" aria-selected="false">Eat out</button>
@@ -219,8 +220,8 @@
   </section>
 
   <!-- KITCHEN: what you keep and cook, and where to eat out -->
-  <section class="view" id="view-kitchen" aria-label="Kitchen" hidden>
-    <div class="page-head"><h1 class="ph">Kitchen</h1></div>
+  <section class="view" id="view-kitchen" aria-label="Foods" hidden>
+    <div class="page-head"><h1 class="ph">Foods</h1></div>
     <div id="kitchen-body" class="view"></div>
   </section>
 
@@ -233,7 +234,7 @@
 
   <!-- PANTRY -->
   <section class="view" id="view-pantry" aria-label="Pantry and meal ideas" hidden>
-    <div class="subhead"><button type="button" class="backbtn" data-action="tab" data-tab="kitchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Kitchen</button></div>
+    <div class="subhead"><button type="button" class="backbtn" data-action="tab" data-tab="kitchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Foods</button></div>
     <div class="seg modes" role="tablist" aria-label="Meals">
       <button type="button" role="tab" data-action="tab" data-tab="meals" aria-selected="false">My meals</button>
       <button type="button" role="tab" data-action="tab" data-tab="eatout" aria-selected="false">Eat out</button>
@@ -278,7 +279,7 @@
       <div class="sec-head"><h2 class="h">Meal ideas</h2><span class="sub" id="pan-goal-line"></span></div>
       <details class="help" id="pan-goals"><summary>Goals and how you eat</summary>
       <div class="sec">
-      <button type="button" class="linkbtn" data-action="pan-usebody" style="align-self:flex-start;padding:0">Use my targets from Me</button>
+      <button type="button" class="linkbtn" data-action="pan-usebody" style="align-self:flex-start;padding:0">Use my targets from Profile</button>
       <div class="goalgrid">
         <div class="field"><label for="g-kcal">Calories</label><input type="number" id="g-kcal" inputmode="numeric"></div>
         <div class="field"><label for="g-p">Protein g</label><input type="number" id="g-p" inputmode="numeric"></div>
@@ -303,8 +304,8 @@
   </section>
 
   <!-- BODY -->
-  <section class="view" id="view-body" aria-label="Me" hidden>
-    <div class="page-head"><button type="button" class="backbtn" id="me-back" data-action="me-page" data-bpage="home" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Me</button><h1 class="ph" id="bpage-title">Me</h1></div>
+  <section class="view" id="view-body" aria-label="Profile" hidden>
+    <div class="page-head"><button type="button" class="backbtn" id="me-back" data-action="me-page" data-bpage="home" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Profile</button><h1 class="ph" id="bpage-title">Profile</h1></div>
     <div class="view" data-bpg="home" id="me-home"></div>
     <div class="view" data-bpg="stats" hidden>
     <div class="sec">
@@ -486,8 +487,8 @@
     <button type="button" class="tab" data-action="tab" data-tab="today" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5"/><path d="M8.5 12.5h7M8.5 9h4M8.5 16h5.5"/></svg>Today</button>
     <button type="button" class="tab" data-action="tab" data-tab="week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 20V12M10 20V6M15 20v-9M20 20V9"/></svg>History</button>
     <button type="button" class="tab-scan" id="tab-log" data-action="log-open" aria-label="Log food, water or a weigh-in" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-    <button type="button" class="tab" data-action="tab" data-tab="kitchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0z"/><path d="M8 7.5c0-1.2 1-1.6 1-2.8M12 7.5c0-1.2 1-1.6 1-2.8M16 7.5c0-1.2 1-1.6 1-2.8"/></svg>Kitchen</button>
-    <button type="button" class="tab" data-action="tab" data-tab="body"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6"/></svg>Me</button>
+    <button type="button" class="tab" data-action="tab" data-tab="kitchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0z"/><path d="M8 7.5c0-1.2 1-1.6 1-2.8M12 7.5c0-1.2 1-1.6 1-2.8M16 7.5c0-1.2 1-1.6 1-2.8"/></svg>Foods</button>
+    <button type="button" class="tab" data-action="tab" data-tab="body"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6"/></svg>Profile</button>
   </div>
 </nav>
 <div class="toast" id="toast" role="status" hidden></div>

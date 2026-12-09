@@ -1,0 +1,96 @@
+# Munchmark UX redesign: implementation plan
+
+Working plan for the *UX Redesign Specification* (12 pages) and the current 44-screen light/dark collection.
+The rule from the spec: keep the look (hand-drawn stomach, glass, scale and fridge; green brand; colored macros;
+yellow Log button; light and dark), and change the structure, hierarchy and flows.
+
+## Where each spec destination lives in the code today
+
+| Spec destination | Today in the app | Code |
+| --- | --- | --- |
+| **Today** | `#view-today`: date strip, Food / Water / Water weight tabs, sport card, "Next" note, day timeline, optional key nutrients and weight trend | `renderToday`, `renderStrip`, `renderSportCard`, `renderNext`, `renderDay`, `renderTodayOpt`, `renderWater`, `renderWaterWeight` in `js/app.js` |
+| Today details | Nutrient pages (`#view-macro`), calendar (`#view-cal`) | `renderMacro`, `renderCal` |
+| **Log (+)** | One sheet with everything: meal chips, type box, Snap it, barcode / label / gallery, Again, water, weight, sport buttons | `renderLogSheet`, `openLog`, `closeLog` |
+| Food pipeline | Add food (`#view-scan`): Photo / Barcode / Type, then the shared plate (review) with nutrition facts and "Add to Lunch" | `renderScan`, `renderPhoto`, `typeAdd`, `lookupBarcode`, `renderPlate` |
+| **History** | Week / Month, filter chips (Food, Water, Weight, Training), charts, week recap and Weekly Wrapped, weeks list | `renderHistory`, `renderWeek`, `js/wrapped.js`, `js/week.js` |
+| **Foods** (was Kitchen) | Pantry hero, four tiles (Eat out, My foods, Cook a batch, Containers), saved meals, my foods | `renderKitchen`, `renderMeals`, `renderPantry`, `renderEatOut`, `renderContainers` |
+| **Profile** (was Me) | Daily plan, Sport, Today layout switches, Body, App | `renderMeHome`, `renderBody`, settings markup in `index.html` |
+| Sports | Own screen with Today / Check-in / History / Compare / Setup | `renderSports` and the `*HTML` helpers after it, `js/sports.js` |
+
+Data already matches the spec's "one source of truth": every food, drink, weigh-in, training session and check-in
+is stored on one dated day record (`S.days[date]`), and every summary is worked out from it. No data model changes
+are needed for any phase below.
+
+## Decisions to confirm (spec vs. earlier choices)
+
+1. **Today's Food / Water / Water weight tabs.** The spec (section 3) says to remove them and make Today one
+   scrolling dashboard. On 2026-12-07 the Food and Water tabs were kept separate on purpose. Phase 2 waits on this.
+2. **Log first screen.** The spec (section 4) asks for a four-way first choice (Food, Water, Weight, Activity).
+   Today's sheet shows every option at once. A four-way chooser adds one tap before food. Alternative: keep one
+   sheet, but in four clearly labeled groups with food first.
+3. **Body-fat photo.** The spec says to move it out of the main experience. It already lives only in
+   Profile → Body. Proposal: leave it there, label it as a rough estimate, and stop it from appearing anywhere else.
+
+No spec item conflicts with a technical constraint. The app is plain HTML, CSS and JavaScript with data stored on
+the phone, so every change is in `index.html`, `css/app.css` and `js/app.js`.
+
+## Phases
+
+### Phase 1: Foundation (done on this branch)
+- [x] Rename the tabs and every on-screen mention: Kitchen → **Foods**, Me → **Profile**. Internal ids
+      (`kitchen`, `body`) are unchanged, so saved data and links still work. MatFuel's own "Me" tab is not renamed.
+- [x] One back model (`parentOf`, `goUp`, `syncHistory`): every screen below a tab has a parent. The on-screen
+      back button and the phone's back button both go there, and back closes the Log sheet first. Before, the
+      phone's back button only worked on nutrient pages and the calendar; elsewhere it left the app.
+- [x] Back buttons name where they go: Add food says "Today" (was "Back"); pantry and meals say "Foods"; Profile
+      pages say "Profile".
+- [x] Shared date context: a past day shows an orange "You're looking at Monday, Dec 7" bar with **Back to today**,
+      and the Log sheet and Add food show the same orange day pill, so nothing gets logged to the wrong day by
+      accident.
+- [ ] Shared card and button rules (spacing scale, one card style, primary/secondary/destructive buttons). Planned
+      with Phase 6 so it's done once, across every screen.
+
+### Phase 2: Today (after decision 1)
+- Order: date, calories, macros, hydration with quick-add, meals, activity (sport on), weight (opt-in), more nutrients.
+- Tap targets from the spec: calories/macros → nutrient detail; hydration → water detail; meal → edit/repeat/delete;
+  activity → session; weight → weight history.
+- Move the "Your week is wrapped" banner off the top of Today (into History, with a small Today note).
+
+### Phase 3: Logging (after decision 2)
+- First choice Food, Water, Weight, Activity; the food path keeps search, Snap it, barcode and Again close together.
+- Add food keeps one review screen (the plate). Collapse per-item controls ("Not quite right?", "Change its
+  nutrition") until opened, and move the long Nutrition Facts panel behind a "Full nutrition" toggle.
+- Show where each number came from (package label, USDA match, photo estimate) on the review screen, as the
+  timeline already does, and ask for confirmation on low-confidence photo matches.
+
+### Phase 4: History
+- One metric selector: Nutrition, Water, Weight, Activity (one at a time, instead of the four filter chips).
+- Move Compare weeks and pinned weeks from Sports into History as a secondary page; training history too.
+- Weekly Wrapped: 3–4 highlights by default (now 11 slides), with "See full report" for the rest.
+
+### Phase 5: Foods, Profile, Sports, dashboard
+- Foods: one search over foods and saved meals; Recent and favorites first; then Saved meals and Pantry; Eat out,
+  Cook a batch and Containers under "More tools". "My foods" becomes a real list (today the tile scrolls to a
+  section that is hidden when empty, and a toast covers the empty message).
+- Profile groups: Goals, Personal information, Sports, Dashboard, App settings, Data and privacy.
+- Sports: training summary on Today, sessions and check-ins through Log, history and compare in History, setup in
+  Profile. The separate Sports screen becomes the deeper athlete view only.
+- Dashboard: show/hide and reorder Today's modules, with one **Restore default** button.
+
+### Phase 6: Polish and validation
+- Fewer outlines (spacing and surface changes instead), one type scale for labels, consistent card padding.
+- Dark mode: lift surfaces off pure black so cards don't blend together, same structure as light.
+- Empty, loading, error, disabled and confirmation states on every screen.
+- Walk the acceptance tests below in light and dark.
+
+## Acceptance tests (spec section 8)
+- [ ] See calories, macros and hydration on Today at a glance.
+- [ ] Log a food by search into the right meal.
+- [ ] Log a packaged food by barcode and confirm the match.
+- [ ] Log a mixed meal from a photo, then fix the portion.
+- [ ] Add water from Today without going through several screens.
+- [ ] Record a weight or an activity session.
+- [ ] Find and repeat a saved meal.
+- [ ] Find last week's nutrition and activity summary.
+- [ ] Change which Today modules show, reorder them, and restore the default.
+- [ ] Switch light/dark and see the same hierarchy and identity.
