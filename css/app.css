@@ -1032,10 +1032,10 @@ input[type="search"]{width:100%;border:2px solid var(--stroke);background:var(--
 .spc-top b{font-family:var(--f-display);font-weight:800;font-stretch:112%;font-size:16px}
 .sport-card.warn{border-color:var(--warn)}
 .sport-card.warn p.tnum b{color:var(--warn)}
-.next{position:relative;padding:14px 16px 14px 18px;background:var(--paper);color:var(--pop-ink);border:2px solid var(--stroke);border-radius:var(--wob-sm);box-shadow:2px 3px 0 var(--stroke);transform:rotate(-.4deg);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
-.next p{margin:0;font-size:15px;line-height:1.4}
-.next b{font-family:var(--f-display);font-stretch:110%;font-weight:800}
-.next .linkbtn{padding:0;color:#1F5C3B}
+.nextup{position:relative;padding:14px 16px 14px 18px;background:var(--paper);color:var(--pop-ink);border:2px solid var(--stroke);border-radius:var(--wob-sm);box-shadow:2px 3px 0 var(--stroke);transform:rotate(-.4deg);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.nextup p{margin:0;font-size:15px;line-height:1.4}
+.nextup b{font-family:var(--f-display);font-stretch:110%;font-weight:800}
+.nextup .linkbtn{padding:0;color:#1F5C3B}
 
 /* the day as one timeline: time, a dot on the rail, then the card */
 .dl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
@@ -1100,9 +1100,9 @@ input[type="search"]{width:100%;border:2px solid var(--stroke);background:var(--
 .dot-key{vertical-align:-1px;margin:0 1px}
 .hg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;justify-items:center}
 .hg.m{gap:2px}
-.gm{width:100%;max-width:30px;height:auto;display:block}
-.gm-o{fill:none;stroke:var(--stroke);stroke-width:2;stroke-linejoin:round}
-.gm-w{fill:var(--blue)}
+.hglass{width:100%;max-width:30px;height:auto;display:block}
+.hglass-o{fill:none;stroke:var(--stroke);stroke-width:2;stroke-linejoin:round}
+.hglass-w{fill:var(--blue)}
 #hist-filters{margin-top:-12px}
 
 /* Kitchen */

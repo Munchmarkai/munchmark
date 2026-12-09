@@ -3,7 +3,7 @@
 // installs in seconds. The label reader and image recognizer (about 40 MB) live in their own cache that survives
 // updates: they're fetched once in the background and never re-downloaded just because the app changed.
 // The recognizer's model files are cached separately by Transformers.js after the first download.
-const VERSION = 'macrolens-v28';
+const VERSION = 'macrolens-v29';
 const VENDOR = 'macrolens-vendor-1';   // bump only when a file in vendor/ changes
 const SHELL = [
   './', 'index.html', 'privacy.html', 'terms.html', 'notices.html', 'manifest.webmanifest', 'css/app.css',

@@ -336,7 +336,7 @@ function renderNext(date, t, g){
   const sess = sessionsOf(S.days[date]).filter(x => x.kind !== 'rest');
   const train = sess.length && wt.extra ? ` Training adds ${int(wt.extra)} oz to today’s water.` : '';
   const link = left > 150 ? (S.pantry.length ? `<button type="button" class="linkbtn" data-action="k-ideas">Ideas from your pantry</button>` : `<button type="button" class="linkbtn" data-action="tab" data-tab="kitchen">Ideas in your Kitchen</button>`) : '';
-  el.innerHTML = `<div class="next"><p><b>${esc(lead)}</b> ${esc(body)}${esc(train)}</p>${link}</div>`;
+  el.innerHTML = `<div class="nextup"><p><b>${esc(lead)}</b> ${esc(body)}${esc(train)}</p>${link}</div>`;
 }
 // where a meal's numbers came from, so a photo guess doesn't read like a label
 function entrySrc(e){
@@ -3318,7 +3318,7 @@ function renderHistory(){
   }
   if (!H.off.water) {
     const oz = keys.map(k => drankOz(k)), goals = keys.map(k => waterTarget(k).goal), done = oz.filter((v, i) => v >= goals[i] - 0.5).length, n = oz.filter(v => v > 0).length;
-    const glass = f => { const h = Math.min(1, f) * 24, yt = 26 - h, xl = 4 - 2 * h / 24, xr = 16 + 2 * h / 24; return `<svg viewBox="0 0 20 28" class="gm" aria-hidden="true">${h > 0 ? `<path d="M${xl.toFixed(2)} ${yt.toFixed(2)}H${xr.toFixed(2)}L16 26H4Z" class="gm-w"/>` : ''}<path d="M2 2H18L16 26H4Z" class="gm-o"/></svg>`; };
+    const glass = f => { const h = Math.min(1, f) * 24, yt = 26 - h, xl = 4 - 2 * h / 24, xr = 16 + 2 * h / 24; return `<svg viewBox="0 0 20 28" class="hglass" aria-hidden="true">${h > 0 ? `<path d="M${xl.toFixed(2)} ${yt.toFixed(2)}H${xr.toFixed(2)}L16 26H4Z" class="hglass-w"/>` : ''}<path d="M2 2H18L16 26H4Z" class="hglass-o"/></svg>`; };
     parts.push(`<div class="sec"><div class="sec-head"><h2 class="h">Water</h2><span class="sub tnum">${n ? `goal hit ${done} of ${n} day${n === 1 ? '' : 's'}` : 'none logged'}</span></div>
       <div class="hg${month ? ' m' : ''}">${keys.map((k, i) => `<span title="${esc(shortDay(k))}: ${int(oz[i])} oz">${glass(oz[i] / (goals[i] || 1))}</span>`).join('')}</div>${axis}</div>`);
   }
