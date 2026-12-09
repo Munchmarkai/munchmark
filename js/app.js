@@ -2419,7 +2419,7 @@ function compareHTML(){
     <div class="sec"><h3 class="h">Your weeks</h3><ul class="cilist card">${weeks.map(w => { const pinned = P.some(p => p.start === w.start);
       return `<li><span><b>${esc(wkLabel(w.start))}${best && best.start === w.start ? ' <span class="badge">best feel</span>' : ''}</b><small>${w.st.feel != null ? `feel ${w.st.feel.toFixed(1)} · ` : ''}${w.st.logged} day${w.st.logged === 1 ? '' : 's'} logged · ${w.st.checkins} check-in${w.st.checkins === 1 ? '' : 's'}${w.st.weightChange != null ? ` · ${sgn(w.st.weightChange)} lb` : ''}</small><input type="text" class="pinname weeknote" data-weeknote="${w.start}" value="${esc(weekNotes()[w.start] || '')}" maxlength="140" placeholder="Add a note (e.g. cut week, not realistic)" aria-label="Note for this week"></span>
         <button type="button" class="btn ${pinned ? 'primary' : 'ghost'} sm" data-action="pin-week" data-start="${w.start}" aria-pressed="${pinned}">${pinned ? '★ Pinned' : 'Pin'}</button></li>`; }).join('')}</ul>
-      <p class="fine">Felt great one week? Pin it. It stays here (and in History) so you can always compare against it and see what to repeat.</p></div>`;
+      <p class="fine">Felt great one week? Pin it. It stays in this list so you can always compare against it and see what to repeat.</p></div>`;
 }
 
 /* heart rate over Bluetooth */

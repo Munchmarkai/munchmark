@@ -89,10 +89,14 @@ the phone, so every change is in `index.html`, `css/app.css` and `js/app.js`.
 - [ ] Ask for confirmation on low-confidence photo matches. The recognizer already says "Not sure about this one"
       below 30%; a stronger step is left for Phase 6 testing with real photos.
 
-### Phase 4: History
-- One metric selector: Nutrition, Water, Weight, Activity (one at a time, instead of the four filter chips).
-- Move Compare weeks and pinned weeks from Sports into History as a secondary page; training history too.
-- Weekly Wrapped: 3–4 highlights by default (now 11 slides), with "See full report" for the rest.
+### Phase 4: History (done on this branch)
+- [x] One selector, one thing at a time: Nutrition, Water, Weight, Activity (replaces the four on/off chips).
+      Activity shows for everyone: sessions and minutes per day, plus check-ins and Training history with a sport on.
+- [x] The week's recap and Wrapped sit under Nutrition; "Weeks to look at" stays under every view.
+- [x] Compare weeks and pinned weeks moved out of Sports into a History sub-screen (`#view-compare`, back → History).
+      Sports keeps Today, Check-in and History; its old Compare tab falls back to Today.
+- [x] Wrapped plays 5 slides by default (cover, average calories, macros, tips, end) instead of 11. The last slide
+      offers "See full report" and "Play every slide".
 
 ### Phase 5: Foods, Profile, Sports, dashboard
 - Foods: one search over foods and saved meals; Recent and favorites first; then Saved meals and Pantry; Eat out,
