@@ -8,7 +8,7 @@ yellow Log button; light and dark), and change the structure, hierarchy and flow
 
 | Spec destination | Today in the app | Code |
 | --- | --- | --- |
-| **Today** | `#view-today`: date strip, Food / Water / Water weight tabs, sport card, "Next" note, day timeline, optional key nutrients and weight trend | `renderToday`, `renderStrip`, `renderSportCard`, `renderNext`, `renderDay`, `renderTodayOpt`, `renderWater`, `renderWaterWeight` in `js/app.js` |
+| **Today** | `#view-today`: date strip, stomach, macros, "Next" note, water module, meals timeline, sport card, activity and weight modules, More nutrition. Full screens below it: `#view-water`, `#view-ww` | `renderToday`, `renderStrip`, `renderNext`, `renderHydra`, `renderDay`, `renderSportCard`, `renderActivity`, `renderWeightMod`, `renderMoreNut`; `renderWater`, `renderWaterWeight` in `js/app.js` |
 | Today details | Nutrient pages (`#view-macro`), calendar (`#view-cal`) | `renderMacro`, `renderCal` |
 | **Log (+)** | One sheet with everything: meal chips, type box, Snap it, barcode / label / gallery, Again, water, weight, sport buttons | `renderLogSheet`, `openLog`, `closeLog` |
 | Food pipeline | Add food (`#view-scan`): Photo / Barcode / Type, then the shared plate (review) with nutrition facts and "Add to Lunch" | `renderScan`, `renderPhoto`, `typeAdd`, `lookupBarcode`, `renderPlate` |
@@ -21,15 +21,14 @@ Data already matches the spec's "one source of truth": every food, drink, weigh-
 is stored on one dated day record (`S.days[date]`), and every summary is worked out from it. No data model changes
 are needed for any phase below.
 
-## Decisions to confirm (spec vs. earlier choices)
+## Decisions (settled 2026-12-09)
 
-1. **Today's Food / Water / Water weight tabs.** The spec (section 3) says to remove them and make Today one
-   scrolling dashboard. On 2026-12-07 the Food and Water tabs were kept separate on purpose. Phase 2 waits on this.
-2. **Log first screen.** The spec (section 4) asks for a four-way first choice (Food, Water, Weight, Activity).
-   Today's sheet shows every option at once. A four-way chooser adds one tap before food. Alternative: keep one
-   sheet, but in four clearly labeled groups with food first.
-3. **Body-fat photo.** The spec says to move it out of the main experience. It already lives only in
-   Profile → Body. Proposal: leave it there, label it as a rough estimate, and stop it from appearing anywhere else.
+1. **Today's Food / Water / Water weight tabs: removed.** Today is one scrolling dashboard, as the spec says. It
+   isn't every old card stacked: each module is a short summary, and the full Water and Water-weight screens moved
+   one tap below Today.
+2. **Log first screen: four-way choice** (Food, Water, Weight, Activity), as the spec says. An empty meal slot
+   still opens straight to Food, and a weigh-in slot straight to Weight, so the extra tap only happens from the +.
+3. **Body-fat photo: stays in Profile → Body**, labeled a rough estimate ("just for fun"), and shown nowhere else.
 
 No spec item conflicts with a technical constraint. The app is plain HTML, CSS and JavaScript with data stored on
 the phone, so every change is in `index.html`, `css/app.css` and `js/app.js`.
@@ -50,18 +49,39 @@ the phone, so every change is in `index.html`, `css/app.css` and `js/app.js`.
 - [ ] Shared card and button rules (spacing scale, one card style, primary/secondary/destructive buttons). Planned
       with Phase 6 so it's done once, across every screen.
 
-### Phase 2: Today (after decision 1)
-- Order: date, calories, macros, hydration with quick-add, meals, activity (sport on), weight (opt-in), more nutrients.
-- Tap targets from the spec: calories/macros → nutrient detail; hydration → water detail; meal → edit/repeat/delete;
-  activity → session; weight → weight history.
-- Move the "Your week is wrapped" banner off the top of Today (into History, with a small Today note).
+### Phase 2: Today (done on this branch)
+- [x] No more Food / Water / Water weight tabs. Top to bottom: date and week strip (and the past-day bar), the
+      stomach with kcal left, macros, the "Next" note, then modules.
+- [x] **Water module:** oz of goal, a small glass and a progress bar, +8 / +16 and up to two saved bottles. Tapping
+      it opens the full **Water** screen (the big glass, every drink, bottle photos, undo), one level below Today.
+- [x] **Today's meals:** the timeline now holds meals only, with dashed slots for meals not logged and the Now line.
+      Drinks, weigh-ins, training and check-ins moved into their own modules.
+- [x] **Activity module:** the day's training sessions and check-ins, shown only when there are some. The sport
+      card (class, pace, ways in) still shows above it when a sport is on.
+- [x] **Weight module:** shown when a weight was logged that day, or Water weight / Weight trend is on in Profile,
+      or a sport tracks the morning weigh-in. It lists the day's weigh-ins and how much is likely water, plus the
+      4-week trend if that's on. "Water weight" opens the full scale screen, one level below Today.
+- [x] **More nutrition:** fiber, sugar, sodium and the rest are folded away under one row, with the link to every
+      vitamin and mineral inside. Profile's "Key nutrients open on Today" opens it without a tap.
+- [x] The Wrapped banner moved from the top of Today to the bottom.
+- [x] Water and Water weight join the back model (`parentOf` → Today), so the phone's back button returns to Today,
+      and a past day shows its orange day pill on both screens.
+- [ ] Reorder or hide modules from Profile (acceptance test below). Planned with Phase 5's Profile work.
 
-### Phase 3: Logging (after decision 2)
-- First choice Food, Water, Weight, Activity; the food path keeps search, Snap it, barcode and Again close together.
-- Add food keeps one review screen (the plate). Collapse per-item controls ("Not quite right?", "Change its
-  nutrition") until opened, and move the long Nutrition Facts panel behind a "Full nutrition" toggle.
-- Show where each number came from (package label, USDA match, photo estimate) on the review screen, as the
-  timeline already does, and ask for confirmation on low-confidence photo matches.
+### Phase 3: Logging (done on this branch)
+- [x] The + opens four tiles first: Food, Water, Weight, Activity, using the app's own drawings. Each opens a short
+      step inside the sheet, with a back arrow to the four. The phone's back button closes the sheet.
+- [x] **Food:** meal chips, type it, **Snap it** and **Barcode** side by side, Again, and saved meals/pantry. Nutrition
+      label and From gallery sit under "More ways".
+- [x] **Water:** saved bottles, +8 to +32 oz, any other amount, and a running total; it stays open for several drinks.
+      A link opens the full Water screen.
+- [x] **Weight:** morning weight, with other weigh-ins (sport on) and the water-weight screen one tap away.
+- [x] **Activity:** Practice and Check-in with a sport on, or "Log a workout" without one.
+- [x] Add food: "closer match" and "change its nutrition" folded into one "Not quite right?" row per item; the plate's
+      Nutrition Facts folded behind one row.
+- [x] Each plate item shows where its numbers came from: USDA, Package data, Your label (solid) or Estimate.
+- [ ] Ask for confirmation on low-confidence photo matches. The recognizer already says "Not sure about this one"
+      below 30%; a stronger step is left for Phase 6 testing with real photos.
 
 ### Phase 4: History
 - One metric selector: Nutrition, Water, Weight, Activity (one at a time, instead of the four filter chips).

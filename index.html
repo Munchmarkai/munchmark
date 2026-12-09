@@ -48,7 +48,6 @@
 
   <!-- TODAY: one day, food and water on their own tabs, then the day as a timeline -->
   <section class="view" id="view-today" aria-label="Today">
-    <div id="wrap-banner"></div>
     <div class="today-head">
       <button type="button" class="today-title" data-action="cal-open" aria-label="Pick a day from the calendar"><b id="day-title">Today</b><span id="day-sub"></span></button>
       <button type="button" class="iconbtn" data-action="cal-open" aria-label="Calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button>
@@ -56,34 +55,45 @@
     <div class="strip" id="strip" role="group" aria-label="Last 7 days"></div>
     <div class="past-bar" id="past-bar" role="status" hidden></div>
     <div id="first-card" hidden></div>
+    <!-- one daily dashboard, top to bottom: calories, macros, water, meals, activity, weight, more nutrients -->
     <div class="hero">
-      <div class="pager" role="tablist" aria-label="Food or water">
-        <button type="button" role="tab" data-action="page" data-page="food">Food</button>
-        <button type="button" role="tab" data-action="page" data-page="water">Water</button>
-        <button type="button" role="tab" data-action="page" data-page="weight" id="pg-weight" hidden>Water weight</button>
+      <div class="tum-sum">
+        <p class="kcal-line"><b class="kcal-big tnum" id="kcal-left">2,200</b><span class="kcal-lbl" id="kcal-left-lbl">kcal left</span></p>
+        <div id="tummy"></div>
+        <div class="sum-foot tnum"><span>Eaten <b id="kcal-eaten">0</b></span><span>Goal <b id="kcal-goal">2,200</b> kcal <button type="button" class="linkbtn" id="goal-set" data-action="me-page" data-bpage="stats">Personalize</button></span></div>
       </div>
-      <div class="view" data-pg="food">
-        <div class="tum-sum">
-          <p class="kcal-line"><b class="kcal-big tnum" id="kcal-left">2,200</b><span class="kcal-lbl" id="kcal-left-lbl">kcal left</span></p>
-          <div id="tummy"></div>
-          <div class="sum-foot tnum"><span>Eaten <b id="kcal-eaten">0</b></span><span>Goal <b id="kcal-goal">2,200</b> kcal <button type="button" class="linkbtn" id="goal-set" data-action="me-page" data-bpage="stats">Personalize</button></span></div>
-        </div>
-        <div class="mlegend" id="mlegend"></div>
-      </div>
-      <div class="card sec" id="water-card" data-pg="water" hidden></div>
-      <div class="card sec" id="ww-card" data-pg="weight" hidden></div>
+      <div class="mlegend" id="mlegend"></div>
+      <div id="next-note"></div>
     </div>
-    <div id="sport-card" hidden></div>
-    <div id="next-note"></div>
+    <div class="mod" id="hydra-mod"></div>
     <div class="sec">
-      <div class="sec-head"><h2 class="h">Your day</h2><span class="sub tnum" id="day-count"></span></div>
+      <div class="sec-head"><h2 class="h">Today’s meals</h2><span class="sub tnum" id="day-count"></span></div>
       <div id="meals"></div>
     </div>
-    <div id="today-opt" class="view"></div>
+    <div id="sport-card" hidden></div>
+    <div class="mod" id="act-mod" hidden></div>
+    <div class="mod" id="weight-mod" hidden></div>
+    <details class="mod more-nut" id="more-nut">
+      <summary><span><b>More nutrition</b><small>Fiber, sugar, sodium and more</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary>
+      <div class="keyn" id="keyn-today"></div>
+      <button type="button" class="flink" data-action="macro" data-macro="protein"><span>All vitamins, minerals &amp; what filled each color</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    </details>
     <div class="foot-links">
-      <button type="button" class="flink" data-action="macro" data-macro="protein"><span>Vitamins, minerals &amp; what filled each color</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
       <button type="button" class="flink" data-action="tab" data-tab="week"><span>This week so far</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     </div>
+    <div id="wrap-banner"></div>
+  </section>
+
+  <!-- WATER (from Today) -->
+  <section class="view" id="view-water" aria-label="Water" hidden>
+    <div class="subhead"><button type="button" class="backbtn" data-action="go-up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Today</button><span class="sub" id="water-for"></span></div>
+    <div class="card sec" id="water-card"></div>
+  </section>
+
+  <!-- WATER WEIGHT (from Today) -->
+  <section class="view" id="view-ww" aria-label="Water weight" hidden>
+    <div class="subhead"><button type="button" class="backbtn" data-action="go-up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>Today</button><span class="sub" id="ww-for"></span></div>
+    <div class="card sec" id="ww-card"></div>
   </section>
 
   <!-- CALENDAR -->
@@ -380,8 +390,8 @@
     <div class="view" data-bpg="body" hidden>
     <div id="body-hero"></div>
     <div class="sec">
-      <h2 class="h">Body-fat estimate</h2>
-      <p class="fine">Optional. A photo check, tape measurements and BMI blend into one estimate.</p>
+      <div class="sec-head"><h2 class="h">Body-fat estimate</h2><span class="sub">rough estimate · just for fun</span></div>
+      <p class="fine">Optional. A photo check, tape measurements and BMI blend into one rough number. It’s a ballpark, not a measurement: a DEXA scan or a professional caliper test is far more accurate.</p>
       <div class="frame tall" id="bfframe">
         <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
         <img id="bfframe-img" alt="Your body photo" hidden>
