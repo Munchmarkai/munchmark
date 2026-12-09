@@ -113,20 +113,25 @@ the phone, so every change is in `index.html`, `css/app.css` and `js/app.js`.
       every day, weight trend, open without a tap) moved here from Profile's old "Today layout". Stored as
       `settings().dash` and kept across reloads; the stomach and macros always stay first.
 
-### Phase 6: Polish and validation
-- Fewer outlines (spacing and surface changes instead), one type scale for labels, consistent card padding.
-- Dark mode: lift surfaces off pure black so cards don't blend together, same structure as light.
-- Empty, loading, error, disabled and confirmation states on every screen.
-- Walk the acceptance tests below in light and dark.
+### Phase 6: Polish and validation (done on this branch)
+- [x] One card padding (`--pad-card`) for modules, notes, the sport card, dashboard rows and the Foods pantry card.
+- [x] Dark mode: background, surfaces and lines lifted off near-black (`--bg #0C110E`, `--surface #1A211D`,
+      `--surface-2 #252E28`, `--line #344039`) so cards separate from the page; same structure as light.
+- [x] Water sits beside Protein, Carbs and Fat under the stomach (small glass, oz of goal, opens Water), so calories,
+      macros and hydration all show in the first screen on a 390×844 phone. The Water module stays below.
+- [x] Low-confidence photo guesses (under 30%) ask before adding: "The app is only N% sure this is X. Is it?" with
+      "Yes, add it" and "No, type it".
+- [x] A logged saved meal is tagged "Saved meal" on Today instead of its ingredients' source.
+- [x] Acceptance tests walked in light and dark with a Playwright script (below).
 
 ## Acceptance tests (spec section 8)
-- [ ] See calories, macros and hydration on Today at a glance.
-- [ ] Log a food by search into the right meal.
-- [ ] Log a packaged food by barcode and confirm the match.
-- [ ] Log a mixed meal from a photo, then fix the portion.
-- [ ] Add water from Today without going through several screens.
-- [ ] Record a weight or an activity session.
-- [ ] Find and repeat a saved meal.
-- [ ] Find last week's nutrition and activity summary.
-- [ ] Change which Today modules show, reorder them, and restore the default.
-- [ ] Switch light/dark and see the same hierarchy and identity.
+- [x] See calories, macros and hydration on Today at a glance.
+- [x] Log a food by search into the right meal.
+- [x] Log a packaged food by barcode and confirm the match (lookup stubbed in the test; the plate is the confirm step).
+- [x] Log a mixed meal from a photo, then fix the portion (Gemini path, answer stubbed in the test).
+- [x] Add water from Today without going through several screens.
+- [x] Record a weight or an activity session.
+- [x] Find and repeat a saved meal.
+- [x] Find last week's nutrition and activity summary.
+- [x] Change which Today modules show, reorder them, and restore the default.
+- [x] Switch light/dark and see the same hierarchy and identity.

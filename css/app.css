@@ -18,12 +18,12 @@
 }
 /* dark: follows the phone unless Settings says otherwise (data-theme on <html>) */
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#020301; --surface:#181D1A; --surface-2:#232B26; --ink:#EEF3EE; --muted:#9BA89F; --line:#2E3832; --stroke:#EEF3EE;
+  --bg:#0C110E; --surface:#1A211D; --surface-2:#252E28; --ink:#EEF3EE; --muted:#A3B0A7; --line:#344039; --stroke:#EEF3EE;
   --accent:#5DBE84; --accent-ink:#0B1A11; --brand:#1F5C3B; --brand-ink:#F2F7F2; --protein:#FF8F8F; --carbs:#FFD23F; --fat:#74C7F7; --warn:#FF9466; --good:#5DBE84;
   --label-bg:#F4F4EF; --label-ink:#111111; --shadow:3px 4px 0 #000; --paper:#F6F0DF; --fridge:#2A3530; --tub:#FFFFFF; color-scheme:dark;
 }}
 :root[data-theme="dark"]{
-  --bg:#020301; --surface:#181D1A; --surface-2:#232B26; --ink:#EEF3EE; --muted:#9BA89F; --line:#2E3832; --stroke:#EEF3EE;
+  --bg:#0C110E; --surface:#1A211D; --surface-2:#252E28; --ink:#EEF3EE; --muted:#A3B0A7; --line:#344039; --stroke:#EEF3EE;
   --accent:#5DBE84; --accent-ink:#0B1A11; --brand:#1F5C3B; --brand-ink:#F2F7F2; --protein:#FF8F8F; --carbs:#FFD23F; --fat:#74C7F7; --warn:#FF9466; --good:#5DBE84;
   --label-bg:#F4F4EF; --label-ink:#111111; --shadow:3px 4px 0 #000; --paper:#F6F0DF; --fridge:#2A3530; --tub:#FFFFFF; color-scheme:dark;
 }
@@ -1016,7 +1016,7 @@ input[type="search"]{width:100%;border:2px solid var(--stroke);background:var(--
 .hero{display:flex;flex-direction:column;gap:18px}
 .hero .pager{margin-top:0;grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
 .pager button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
-.mlegend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.mlegend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .ml{display:flex;flex-direction:column;gap:2px;background:none;border:0;padding:0;text-align:left;color:inherit;min-width:0}
 .ml-top{display:flex;align-items:center;gap:6px;font-size:13px}
 .ml-top b{font-weight:700}
@@ -1291,3 +1291,15 @@ a.mrow{text-decoration:none}
 .dash-move .iconbtn:disabled{opacity:.3}
 .dash-sub{margin-top:8px;padding-left:12px;border-left:2px dashed var(--line)}
 .dash-sub .switch{border:0}
+
+/* ---------- Phase 6: one card padding for every card-like block ---------- */
+:root{--pad-card:14px 16px}
+.mod,.note-card,.sport-card,.dash-row,.khero{padding:var(--pad-card)}
+.guess-confirm{display:flex;flex-direction:column;gap:8px;margin-top:8px;padding:10px 12px;border:2px dashed var(--orange);border-radius:var(--wob-sm);background:color-mix(in oklab,var(--orange) 10%,var(--surface))}
+.guess-confirm p{margin:0;font-size:13.5px}
+.guess .guess-confirm{grid-column:1/-1}
+
+/* water beside the macros */
+.m-water{--c:var(--blue-2)}
+.ml-glass{width:11px;height:15px;flex:none;fill:var(--blue-2);stroke:var(--stroke);stroke-width:2.4;stroke-linejoin:round}
+@media (max-width:360px){.mlegend{gap:8px}.ml-val{font-size:11.5px}.ml-val b{font-size:16px}}

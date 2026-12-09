@@ -77,7 +77,7 @@ function defaultMeal(){ const h = new Date().getHours(); return h < 11 ? 'breakf
 const S = {
   tab:'today', macro:'protein', page:'food', bpage:'home', hist:{range:'week', month:null, metric:'food'}, kq:'', kAll:false, wl:null, cal:{month:null}, viewDate:dayKey(), profile:{}, days:{}, open:null, confirmDel:null,
   mode:'photo', plate:[], meal:defaultMeal(), plateName:'',
-  photo:null, rec:{state:'unknown', progress:0, text:'', results:null, busy:false, error:'', added:new Set()},
+  photo:null, rec:{state:'unknown', progress:0, text:'', results:null, busy:false, error:'', added:new Set(), confirm:null},
   bc:{stream:null, timer:0, busy:false},
   draft:{}, dirty:false,
   pantry:[], pan:{photo:null, busy:false, stepText:'', frac:0, detect:null, sel:new Set(), pk:null, pkSel:new Set(), ideas:null, plan:null, mode:'ideas'},
@@ -283,7 +283,7 @@ function renderToday(){
   $('#kcal-goal').textContent = int(g.calories);
   $('#mlegend').innerHTML = MACROS.map(m => { const v = t[m.k], goal = num(g[m.k]), pct = goal ? v / goal * 100 : 0;
     return `<button type="button" class="ml m-${m.id}" data-action="macro" data-macro="${m.id}" aria-label="${m.label}: ${int(v)} of ${int(goal)} grams. See what added to it.">
-      <span class="ml-top"><i class="mdot"></i><b>${m.label}</b></span><span class="ml-val tnum"><b>${int(v)}</b> / ${int(goal)} g</span><span class="bar"><i style="width:${Math.min(100, pct)}%"></i></span></button>`; }).join('');
+      <span class="ml-top"><i class="mdot"></i><b>${m.label}</b></span><span class="ml-val tnum"><b>${int(v)}</b> / ${int(goal)} g</span><span class="bar"><i style="width:${Math.min(100, pct)}%"></i></span></button>`; }).join('') + mlWater(date);
   renderStrip(date, g.calories);
   renderFirstCard(g);
   renderSportCard(date);
@@ -307,6 +307,12 @@ function applyDash(){
   for (const k of order) { const el = box.querySelector(`:scope > [data-mod="${k}"]`); if (el) { box.append(el); el.classList.toggle('dash-off', !!hide[k]); } }
 }
 // water at a glance: how much of the goal, a small glass, and the drinks people log most, one tap each
+// water sits beside the macros so calories, macros and hydration all show in the first screen
+function mlWater(date){
+  const drank = drankOz(date), goal = waterTarget(date).goal, pct = goal ? drank / goal * 100 : 0;
+  return `<button type="button" class="ml m-water" data-action="open-water" aria-label="Water: ${dec(drank)} of ${int(goal)} ounces. Open water">
+      <span class="ml-top"><svg viewBox="0 0 20 28" class="ml-glass" aria-hidden="true"><path d="M2 2H18L16 26H4Z"/></svg><b>Water</b></span><span class="ml-val tnum"><b>${dec(drank)}</b> / ${int(goal)} oz</span><span class="bar"><i style="width:${Math.min(100, pct)}%"></i></span></button>`;
+}
 function renderHydra(date){
   const el = $('#hydra-mod'), drank = drankOz(date), g = waterTarget(date), f = g.goal ? drank / g.goal : 0;
   const bottles = containers('bottle').slice(0, 2), h = Math.min(1, f) * 24, yt = 26 - h, xl = 4 - 2 * h / 24, xr = 16 + 2 * h / 24;
@@ -403,6 +409,7 @@ function renderNext(date, t, g){
 // where a meal's numbers came from, so a photo guess doesn't read like a label
 function entrySrc(e){
   const s = new Set((e.items || []).map(i => i.src || ''));
+  if (e.recipe) return ['Saved meal', 'ok'];
   if (s.has('ai')) return ['Gemini estimate', 'est'];
   if (e.thumb && [...s].every(x => x === 'usda' || x === '')) return ['Photo estimate', 'est'];
   if (s.has('off')) return ['Package data', 'ok'];
@@ -576,7 +583,8 @@ function renderPhoto(){
     ${pkItems.length ? '<p class="fine">Not packaged? These are the closest dishes.</p>' : unsure ? '<p class="fine">Not sure about this one. Pick the closest match, or type it in.</p>' : ''}
     <ul class="guesses">${r.results.map(g => { const L = labelByName(g.label); const on = r.added.has(g.label);
       return `<li class="guess ${on ? 'added' : ''}"><span><b>${esc(cap(g.label))}</b><small>${esc(L[2])} · ${int(labelKcal(L))} kcal</small><span class="pct"><i style="width:${Math.max(3, Math.round(g.p * 100))}%"></i></span></span>
-        <button type="button" class="btn ${on ? 'ghost' : 'primary'} sm" data-action="guess-add" data-label="${esc(g.label)}">${on ? 'Added' : 'Add'}</button></li>`; }).join('')}</ul>${S.desc.applied?.portion ? `<p class="fine">Adding uses your portion: “${esc(S.desc.applied.portion)}”.</p>` : ''}</div>`;
+        <button type="button" class="btn ${on ? 'ghost' : 'primary'} sm" data-action="guess-add" data-label="${esc(g.label)}">${on ? 'Added' : 'Add'}</button>
+        ${S.rec.confirm === g.label && !on ? `<div class="guess-confirm" role="alert"><p>The app is only ${Math.round(g.p * 100)}% sure this is <b>${esc(cap(g.label))}</b>. Is it?</p><div class="row2"><button type="button" class="btn primary sm" data-action="guess-add" data-label="${esc(g.label)}" data-sure="1">Yes, add it</button><button type="button" class="btn ghost sm" data-action="mode" data-mode="type">No, type it</button></div></div>` : ''}</li>`; }).join('')}</ul>${S.desc.applied?.portion ? `<p class="fine">Adding uses your portion: “${esc(S.desc.applied.portion)}”.</p>` : ''}</div>`;
   $('#rec-results').innerHTML = gmHTML + restHTML2 + pkHTML + (gmHas ? `<details class="help"><summary>On-device guesses</summary>${clipHTML}</details>` : clipHTML) + restLink;
 }
 // one editable food row (amount, unit, closer-match picker); used by the plate and the meal builder
@@ -3727,7 +3735,10 @@ document.addEventListener('click', e => {
     case 'rec-download': downloadRecognizer(); break;
     case 'guess-add': {
       const lab = b.dataset.label; if (S.rec.added.has(lab)) break;
-      const items = photoGuessItems(lab); S.rec.added.add(lab); addToPlate(items); renderPhoto(); break; }
+      // the recognizer is unsure about this one: ask before it goes on the plate
+      const g = S.rec.results?.find(x => x.label === lab);
+      if (g && g.p < 0.3 && b.dataset.sure !== '1') { S.rec.confirm = lab; renderPhoto(); $('.guess-confirm [data-sure="1"]')?.focus(); break; }
+      S.rec.confirm = null; const items = photoGuessItems(lab); S.rec.added.add(lab); addToPlate(items); renderPhoto(); break; }
     case 'bc-start': bcStart(); break;
     case 'bc-stop': bcStop(); bcMsg(''); break;
     case 'bc-lookup': lookupBarcode($('#bc-code').value); break;
