@@ -456,7 +456,22 @@ function nlistHTML(t){
   }).join('');
 }
 // morning weights as dots, the 7-day average as a line through them
-function weightSVG(pts, avg, label){
+// a dot you can tap: a wider invisible target over the visible dot
+const wdot = (cx, cy, k, v, r, cls = '') => `<g class="wc-hit" data-action="wdot" data-k="${k}" data-v="${v}" role="button" tabindex="0" aria-label="${esc(shortDay(k))}: ${lb1(v)} lb"><circle class="wc-t-area" cx="${cx}" cy="${cy}" r="13"/><circle ${cls ? `class="${cls}" ` : ''}cx="${cx}" cy="${cy}" r="${r}"/></g>`;
+const wchartWrap = svg => `<div class="wchart-wrap">${svg}<div class="wc-tip" role="status" hidden></div></div>`;
+function showWdot(g){
+  const wrap = g.closest('.wchart-wrap'), tip = wrap && wrap.querySelector('.wc-tip'); if (!tip) return;
+  const on = g.classList.contains('on');
+  wrap.querySelectorAll('.wc-hit.on').forEach(x => x.classList.remove('on'));
+  if (on) { tip.hidden = true; return; }
+  g.classList.add('on');
+  tip.innerHTML = `<b>${lb1(g.dataset.v)} lb</b><span>${esc(relDay(g.dataset.k))}</span>`; tip.hidden = false;
+  const w = wrap.getBoundingClientRect(), d = g.querySelector('circle:last-child').getBoundingClientRect();
+  const cx = d.left + d.width / 2 - w.left, top = d.top - w.top;
+  tip.style.left = Math.max(4, Math.min(w.width - tip.offsetWidth - 4, cx - tip.offsetWidth / 2)) + 'px';
+  tip.style.top = (top - tip.offsetHeight - 8 < 0 ? top + d.height + 8 : top - tip.offsetHeight - 8) + 'px';
+}
+function weightSVG(pts, avg, label, keys = []){
   const W = 320, H = 120, P = 10, vals = [...pts, ...avg].filter(v => v != null), n = pts.length;
   const lo = Math.min(...vals) - 0.6, hi = Math.max(...vals) + 0.6;
   const x = i => P + 26 + (n > 1 ? i / (n - 1) : 0.5) * (W - 2 * P - 26), y = v => P + (1 - (v - lo) / (hi - lo)) * (H - 2 * P);
@@ -465,7 +480,7 @@ function weightSVG(pts, avg, label){
   return `<svg class="wchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
     <text x="2" y="${P + 8}" class="wc-t">${lb1(hi - 0.6)}</text><text x="2" y="${H - P}" class="wc-t">${lb1(lo + 0.6)}</text>
     <path class="wc-grid" d="M${P + 26} ${P}H${W - P}M${P + 26} ${H - P}H${W - P}"/>
-    <path class="wc-avg" d="${d}"/>${pts.map((v, i) => v == null ? '' : `<circle class="wc-dot" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.4"/>`).join('')}</svg>`;
+    <path class="wc-avg" d="${d}"/>${pts.map((v, i) => v == null ? '' : keys[i] ? wdot(x(i).toFixed(1), y(v).toFixed(1), keys[i], v, 3.4, 'wc-dot') : `<circle class="wc-dot" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.4"/>`).join('')}</svg>`;
 }
 const avg7 = (pts, i) => { const w = pts.slice(Math.max(0, i - 6), i + 1).filter(v => v != null); return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null; };
 function trendHTML(date){
@@ -473,8 +488,8 @@ function trendHTML(date){
   const head = '<div class="sec-head"><h2 class="h">Weight trend</h2><span class="sub">4 weeks</span></div>';
   if (have.length < 2) return `<div class="sec">${head}<p class="fine">${have.length ? 'One morning weight so far. ' : ''}Weigh in each morning after the bathroom, before eating or drinking. The trend shows from the second one.</p><button type="button" class="btn ghost sm" data-action="log-open" data-focus="weight">Log a weight</button></div>`;
   const avg = pts.map((_, i) => avg7(pts, i)), now = avg.filter(v => v != null).pop(), wk = avg[avg.length - 8];
-  return `<div class="sec">${head}${weightSVG(pts, avg, 'Morning weights over 4 weeks with a 7-day average line')}
-    <p class="fine tnum">7-day average <b>${lb1(now)} lb</b>${wk != null ? `, ${sgn(now - wk)} lb from a week ago` : ''}. The line smooths out water swings; the dots are single mornings.</p></div>`;
+  return `<div class="sec">${head}${wchartWrap(weightSVG(pts, avg, 'Morning weights over 4 weeks with a 7-day average line', keys))}
+    <p class="fine tnum">7-day average <b>${lb1(now)} lb</b>${wk != null ? `, ${sgn(now - wk)} lb from a week ago` : ''}. The line smooths out water swings; tap a dot to see that morning’s weight and date.</p></div>`;
 }
 /* ---------- render: calendar ---------- */
 const weekNotes = () => (S.profile.weekNotes ||= {});
@@ -2372,7 +2387,7 @@ function saveCheckin(){
 /* history */
 function weightChart(end){
   const pts = [];
-  for (let i = 41; i >= 0; i--){ const k = shift(end, -i), v = num(S.days[k]?.weights?.morning); if (v) pts.push({i:41 - i, v}); }
+  for (let i = 41; i >= 0; i--){ const k = shift(end, -i), v = num(S.days[k]?.weights?.morning); if (v) pts.push({i:41 - i, v, k}); }
   if (pts.length < 2) return '<p class="fine">Log morning weights for a few days to see your trend here.</p>';
   const trend = []; let tr = pts[0].v; for (const p of pts){ tr = tr + 0.15 * (p.v - tr); trend.push(tr); }
   const cls = isWeightClass() ? num(sportCfg().weightClass) : 0;
@@ -2380,11 +2395,11 @@ function weightChart(end){
   const lo = Math.min(...vals) - 0.5, hi = Math.max(...vals) + 0.5;
   const X = i => 10 + i / 41 * 300, Y = v => 10 + (hi - v) / (hi - lo) * 100;
   return `<div class="card sec"><div class="sec-head"><h3 class="h">Morning weight · 6 weeks</h3><span class="sub tnum">trend ${lb1(trend[trend.length - 1])} lb</span></div>
-    <svg class="wchart" viewBox="0 0 320 120" role="img" aria-label="Morning weight over the last 6 weeks">
+    <div class="wchart-wrap"><svg class="wchart" viewBox="0 0 320 120" role="img" aria-label="Morning weight over the last 6 weeks">
       ${cls ? `<line x1="10" x2="310" y1="${Y(cls).toFixed(1)}" y2="${Y(cls).toFixed(1)}" class="cls"/><text x="310" y="${(Y(cls) - 4).toFixed(1)}" text-anchor="end" class="cls">${int(cls)} class</text>` : ''}
       <polyline class="trend" points="${pts.map((p, j) => `${X(p.i).toFixed(1)},${Y(trend[j]).toFixed(1)}`).join(' ')}"/>
-      ${pts.map(p => `<circle cx="${X(p.i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="2.6"/>`).join('')}
-    </svg><p class="fine">Dots are morning weigh-ins; the line is your trend with water swings smoothed out.</p></div>`;
+      ${pts.map(p => wdot(X(p.i).toFixed(1), Y(p.v).toFixed(1), p.k, p.v, 2.6)).join('')}
+    </svg><div class="wc-tip" role="status" hidden></div></div><p class="fine">Tap a dot to see its weight and date. Dots are morning weigh-ins; the line is your trend with water swings smoothed out.</p></div>`;
 }
 function historyHTML(){
   const end = S.sp.date, T = totalsMemo();
@@ -3304,7 +3319,23 @@ const CAM_BIG = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 16h8l3.
 // whose back arrow returns to the fan. An empty meal slot goes straight to Food; a weigh-in slot, to Weight.
 const LOG_STEPS = [['food', 'Food', 'apple', 'A meal, a snack, a drink'], ['water', 'Water', 'drop', 'A glass or a bottle'], ['weight', 'Weight', 'sun', 'A weigh-in'], ['activity', 'Activity', 'shoe', 'Training or a check-in']];
 const BACK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>';
+// typing from the + sheet stays in the sheet: the Add food screen's plate, message and picks move in here
+// while typing, and back to their own screen when the sheet closes or another way of logging opens it
+const DOCK = ['#type-msg', '#type-extra', '#plate'];
+let dockHome = null;
+function dockTyped(){
+  const box = $('#sheet-typed'); if (!box) return;
+  if (!dockHome) dockHome = DOCK.map(sel => { const el = $(sel); return [el, el.parentNode, el.nextSibling]; });
+  DOCK.forEach(sel => box.appendChild($(sel)));
+  S.typedDock = true; box.closest('.log-step')?.classList.add('typed');
+}
+function undockTyped(){
+  if (!dockHome) return;
+  for (const [el, parent, next] of [...dockHome].reverse()) parent.insertBefore(el, next && next.parentNode === parent ? next : null);
+  dockHome = null; S.typedDock = false;
+}
 function renderLogSheet(){
+  const keepDock = S.typedDock && (S.logStep || 'food') === 'food'; undockTyped();
   const date = S.viewDate, day = S.days[date] || {}, step = S.logStep || 'food', w = day.weights?.morning || '';
   const title = LOG_STEPS.find(x => x[0] === step)[1];
   const head = `<div class="sheet-head"><button type="button" class="iconbtn" data-action="log-back" aria-label="Back to the four choices">${BACK_SVG}</button><h2 id="log-title">${title}</h2>${date === dayKey() ? '<span class="sub">Today</span>' : `<span class="day-pill past">${esc(relDay(date))}</span>`}<button type="button" class="iconbtn" data-action="log-close" aria-label="Close">${X_SVG}</button></div>`;
@@ -3315,6 +3346,7 @@ function renderLogSheet(){
     body = `<div class="chips" role="group" aria-label="Meal">${MEALS.map(([k, l]) => `<button type="button" class="chip" data-action="log-meal" data-meal="${k}" aria-pressed="${S.meal === k}">${l}</button>`).join('')}</div>
     ${resume}
     <form class="log-q" data-form="log-type"><input type="text" id="log-q" autocomplete="off" enterkeyhint="go" placeholder="Type it: 2 eggs and toast, a Big Mac…" aria-label="Type what you ate"><button type="submit" class="btn primary sm">Add</button></form>
+    <div id="sheet-typed"></div>
     <div class="snap-two">
       <button type="button" class="snap" data-action="log-snap"><span class="snap-pic">${CAM_BIG}</span><span><b>Snap it</b><small>A plate, a package, a label or a menu</small></span></button>
       <button type="button" class="snap" data-action="log-go" data-mode="barcode"><span class="snap-pic">${BARCODE_SVG}</span><span><b>Barcode</b><small>Scan a package</small></span></button>
@@ -3342,6 +3374,7 @@ function renderLogSheet(){
       : `<button type="button" class="snap" data-action="sp-go" data-v="day"><span class="snap-pic">${pic('shoe')}</span><span><b>Log a workout</b><small>What you did and for how long</small></span></button>`;
   }
   $('#log-body').innerHTML = head + `<div class="log-step" data-step="${step}">${body}</div>`;
+  if (keepDock) dockTyped();
 }
 // the fan: four bubbles on an arc around the + (its position is measured, so it follows the tab bar on any screen)
 const radialOpen = () => !$('#log-radial').hidden;
@@ -3379,6 +3412,7 @@ function logBack(){ $('#log-sheet').hidden = true; showRadial(); }
 // fromPop: the phone's back button already took the sheet's history entry. nav: a screen change follows, so the
 // entry is handed to it (setTab keeps it for a sub-screen, or drops it for a tab) instead of going back now.
 function closeLog(fromPop, nav){
+  undockTyped();
   if ($('#log-sheet').hidden && !radialOpen()) return;
   $('#log-sheet').hidden = true; hideRadial(); document.body.classList.remove('sheet-open');
   if (fromPop || history.state?.mm !== 'sheet') return;
@@ -3445,7 +3479,7 @@ function renderHistory(){
     const avg = all.map((_, i) => avg7(all, i)).slice(6).map((v, i) => keys[i] > today ? null : v), pts = all.slice(6), have = pts.filter(v => v != null);
     const a0 = avg.find(v => v != null), a1 = avg.filter(v => v != null).pop();
     parts.push(`<div class="sec"><div class="sec-head"><h2 class="h">Weight</h2><span class="sub tnum">${have.length ? `7-day avg ${lb1(a1)} lb${a0 != null && a0 !== a1 ? ` · ${sgn(a1 - a0)}` : ''}` : 'no weigh-ins'}</span></div>
-      ${have.length ? weightSVG(pts, avg, 'Morning weights with a 7-day average line') : `<p class="fine">Morning weigh-ins show here as dots, with a 7-day average line that smooths out water swings. <button type="button" class="linkbtn" data-action="log-open" data-focus="weight">Log one</button></p>`}</div>`);
+      ${have.length ? wchartWrap(weightSVG(pts, avg, 'Morning weights with a 7-day average line', keys)) : `<p class="fine">Morning weigh-ins show here as dots, with a 7-day average line that smooths out water swings. <button type="button" class="linkbtn" data-action="log-open" data-focus="weight">Log one</button></p>`}</div>`);
   }
   if (M === 'sport') {
     const days = keys.map(k => S.days[k]), mins = keys.map(k => sessionsOf(S.days[k]).filter(x => x.kind !== 'rest').reduce((a, x) => a + num(x.minutes), 0));
@@ -3654,7 +3688,7 @@ document.addEventListener('click', e => {
     case 'log-close': closeLog(); break;
     case 'log-pick': pickLog(b.dataset.step); break;
     case 'log-back': logBack(); break;
-    case 'log-meal': S.meal = b.dataset.meal; $$('#log-body [data-action="log-meal"]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.meal === S.meal))); break;
+    case 'log-meal': S.meal = b.dataset.meal; $$('#log-body [data-action="log-meal"]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.meal === S.meal))); if (S.plate.length) renderPlate(); break;
     case 'log-snap': goScan('photo'); $('#in-cam').click(); break;
     case 'log-gallery': goScan('photo'); $('#in-gal').click(); break;
     case 'log-label': goScan('type'); pickImage(f => scanLabel(f), true); break;
@@ -3685,6 +3719,7 @@ document.addEventListener('click', e => {
       [order[i], order[j]] = [order[j], order[i]]; settings().dash = {order, hide}; saveProfile(); renderDashEdit();
       $(`#dash-edit [data-action="dash-move"][data-k="${b.dataset.k}"][data-d="${b.dataset.d}"]:not(:disabled)`)?.focus() || $(`#dash-${b.dataset.k}`)?.focus(); break; }
     case 'dash-reset': delete settings().dash; saveProfile(); renderDashEdit(); toast('Today is back to the default layout'); break;
+    case 'wdot': showWdot(b); break;
     case 'hist-m': S.hist.metric = b.dataset.m; renderHistory(); break;
     case 'sp-go-hist': S.sp.view = 'history'; S.sp.from = 'week'; setTab('sports'); break;
     case 'hist-day': S.viewDate = b.dataset.date; S.open = null; setTab('today'); break;
@@ -3767,9 +3802,10 @@ document.addEventListener('click', e => {
       day.entries = (day.entries || []).concat([entry]); S.days[date] = day;
       const drank = addDrinkWater(day, entry); S.wSel = null;
       saveDay(date); store.persist();
-      const kcal = entryTotals(entry).calories;
+      const kcal = entryTotals(entry).calories, docked = S.typedDock;
+      if (docked) closeLog();
       S.plate = []; S.plateName = ''; if (S.photo) URL.revokeObjectURL(S.photo.url); S.photo = null; S.rec.results = null; S.rec.added = new Set(); S.meal = defaultMeal();
-      toast(`Added ${name} · ${int(kcal)} kcal${drank ? ` · ${dec(drank)} oz added to your water` : ''}`); setTab('today'); break; }
+      toast(`Added ${name} · ${int(kcal)} kcal${drank ? ` · ${dec(drank)} oz added to your water` : ''}`); if (docked) { renderPlate(); refreshDay(); } else setTab('today'); break; }
     case 'sex': if (S.draft.sex !== b.dataset.sex) { S.bf.level = null; S.bf.probs = null; } S.draft.sex = b.dataset.sex; S.dirty = true; syncSex(); renderBody(); break;
     case 'body-save': saveStats(); toast('Stats saved'); break;
     case 'export': exportBackup(); break;
@@ -3986,7 +4022,7 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   if (f.dataset.form === 'log-type') {
     const text = $('#log-q').value.trim(); if (!text) { $('#log-q').focus(); return; }
-    goScan('type'); $('#type-in').value = text; typeAdd();
+    S.mode = 'type'; $('#type-in').value = text; $('#log-q').value = ''; dockTyped(); typeAdd();
   } else if (f.dataset.form === 'log-oz') {
     const v = num($('#log-oz').value); if (v) addWater(v); else $('#log-oz').focus();
   } else if (f.dataset.form === 'log-weight') {

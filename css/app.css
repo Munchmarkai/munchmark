@@ -1411,3 +1411,25 @@ textarea,input[type="text"],input[type="password"],input[type="number"],input[ty
 .ai-opt.pick:has(input:checked){background:var(--fill);border-radius:12px;padding-inline:10px}
 .switch input:not(:checked){background:var(--track)}
 .switch input::after{background:#FFFFFF}
+/* tap a weight dot: its weight and date */
+.wchart-wrap{position:relative}
+.wc-hit{cursor:pointer;outline:none}
+.wc-hit .wc-t-area{fill:transparent;stroke:none}
+.wc-hit.on circle:last-child{fill:var(--accent);r:5}
+.wc-hit:focus-visible circle:last-child{fill:var(--accent)}
+.wc-tip{position:absolute;z-index:2;display:flex;flex-direction:column;align-items:center;padding:6px 10px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:12px;line-height:1.25;white-space:nowrap;pointer-events:none}
+.wc-tip b{font-size:14px;font-weight:700}
+/* three-across tiles: the title stays inside its tile on narrow phones */
+.ktiles.three .ktile{padding:12px 10px;min-width:0;overflow:hidden}
+.ktiles.three .ktile b{font-size:14px;font-stretch:100%;max-width:100%;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:380px){.ktiles.three{grid-template-columns:1fr}.ktiles.three .ktile{min-height:0;flex-direction:row;align-items:baseline;gap:8px}}
+/* typing in the + sheet: the plate builds right here; the other ways step aside until the sheet closes */
+#sheet-typed{display:flex;flex-direction:column;gap:12px}
+#sheet-typed:empty{display:none}
+.log-step.typed .more-ways,.log-step.typed > .flink,.log-step.typed > .sec,.log-step.typed > .resume{display:none}
+#sheet-typed .plate{padding:12px 0 0}
+#sheet-typed .plate .field:has(#meal-lbl){display:none}
+.log-step.typed > .snap-two{order:5}
+.log-step.typed .snap{padding:8px 10px;grid-template-columns:34px minmax(0,1fr);gap:8px;min-height:0}
+.log-step.typed .snap-pic{width:34px;height:34px;padding:3px}
+.log-step.typed .snap small{display:none}
