@@ -15,7 +15,7 @@ import { parseDiet, applyDiet } from './diet.js';
 import { waterGoal, estimate, bloatLabel, COMPONENT_LABEL } from './water.js';
 import { CHAINS, CHAIN_BY, KIND_LABEL, initRestaurants, menuFor, genericMenu, detectChain, chainByName, kindFromName, rankMenu, portionsOf, nutOf, suggest, parseMenuText, parseMenuWords, estimateMenuItem, stripChainName, menuRole } from './restaurants.js';
 import * as G from './gemini.js';
-import { GEMINI_PROXY as PROXY_SET, PLUS_CHECKOUT_URL, PLUS_PRICE, PLUS_DAILY_LIMIT } from './config.js';
+import { GEMINI_PROXY as PROXY_SET, PLUS_CHECKOUT_URL, PLUS_PRICE, PLUS_DAILY_LIMIT, PREMIUM_DAILY_LIMIT } from './config.js';
 import * as MF from './matfuel.js';
 // the example address from the instructions isn't a real server
 const GEMINI_PROXY = ((v) => !v || /yourname\.workers\.dev/i.test(v) ? '' : /^https?:\/\//i.test(v) ? v : 'https://' + v)(String(PROXY_SET || '').trim());
@@ -1387,7 +1387,7 @@ function renderPanGem(){
 async function pantryGemini(){
   const q = $('#pan-search').value.trim(), ph = S.pan.photo;
   if (!q && !ph) { toast('Type a food or take a photo first'); $('#pan-search').focus(); return; }
-  if (!gemOn()) { toast(!navigator.onLine ? 'You’re offline. Gemini needs a connection.' : gemMode() === 'plus' ? 'Gemini is off on this phone. Turn it on in Profile → App settings.' : 'Gemini comes with Munchmark Plus. See Profile → App settings.'); return; }
+  if (!gemOn(q ? 'text' : 'photo')) { toast(gemOffText(q ? 'text' : 'photo')); return; }
   const st0 = S.pan.gm = {busy:true, step:q ? `Asking Gemini about “${q.slice(0, 50)}”…` : 'Asking Gemini what’s in the photo…'}; renderPanGem();
   let st;
   try {
@@ -1962,7 +1962,7 @@ async function recipeGemini(){
   const e = S.ml.edit; if (!e) return;
   const q = String($('#r-text')?.value || $('#r-search')?.value || '').trim();
   if (!q) { toast('Type the ingredients first'); $('#r-text')?.focus(); return; }
-  if (!gemOn()) { toast(!navigator.onLine ? 'You’re offline. Gemini needs a connection.' : gemMode() === 'plus' ? 'Gemini is off on this phone. Turn it on in Profile → App settings.' : 'Gemini comes with Munchmark Plus. See Profile → App settings.'); return; }
+  if (!gemOn('text')) { toast(gemOffText('text')); return; }
   e.text = q; e.gm = true; e.msg = null; renderMeals();
   try {
     const r = await G.foodFromText({...gemAuth(), text:q}); noteModel(r);
@@ -2884,7 +2884,7 @@ function labelFood(){
 function renderTypeExtra(){
   const el = $('#type-extra'); if (!el) return;
   const o = S.online;
-  const gb = $('#gm-type-btn'); if (gb) gb.hidden = !(gemOn() || sharedAsk() || choiceAsk());
+  const gb = $('#gm-type-btn'); if (gb) gb.hidden = !(gemOn('text') || sharedAsk() || choiceAsk());
   let html = labelCardHTML() + gmSectionHTML(S.gm.type, 'type', 'Gemini found');
   if (o.busy) html += `<div class="recbox"><span><span class="spin"></span> <b>Searching online for “${esc(o.q)}”…</b></span></div>`;
   else if (o.items) {
@@ -2911,12 +2911,18 @@ const plusKey = () => String(settings().plusKey || '').trim();
 const plusOffered = () => !!GEMINI_PROXY;
 // 'key': this phone's own Gemini key (advanced) · 'plus': a Munchmark Plus license · '': free, on-device only
 const gemMode = () => gemKey() ? 'key' : plusKey() && GEMINI_PROXY ? 'plus' : '';
-// paid licenses get the fair-use limit; the owner's free codes have none (0)
-const plusLimit = () => { const i = settings().plusInfo; return i?.kind === 'code' ? 0 : i?.daily || PLUS_DAILY_LIMIT; };
+// 'premium' (Gemini for meal photos only) or 'pro' (Gemini everywhere). Free codes and older licenses are Pro.
+const plusTier = () => settings().plusInfo?.tier === 'premium' ? 'premium' : 'pro';
+// paid plans get the fair-use limit; the owner's free codes have none (0)
+const plusLimit = () => { const i = settings().plusInfo; return i?.kind === 'code' ? 0 : i?.daily || (plusTier() === 'premium' ? PREMIUM_DAILY_LIMIT : PLUS_DAILY_LIMIT); };
 const gemAuth = () => gemKey() ? {key:gemKey()} : {proxy:GEMINI_PROXY, license:plusKey(), limit:plusLimit()};
 // with Plus, nothing goes to Google until the person has confirmed once (activating does that)
 const sharedAsk = () => gemMode() === 'plus' && settings().gemShared == null && navigator.onLine;
-const gemOn = () => navigator.onLine && (gemMode() === 'key' || (gemMode() === 'plus' && settings().gemShared === true));
+// use: 'photo' (meal photos), 'text' (typed foods) or 'menu' (restaurant menus). Premium covers photos only.
+const gemOn = (use = 'photo') => navigator.onLine && (gemMode() === 'key' || (gemMode() === 'plus' && settings().gemShared === true && (use === 'photo' || plusTier() !== 'premium')));
+const gemOffText = use => !navigator.onLine ? 'You’re offline. Gemini needs a connection.'
+  : gemMode() === 'plus' && settings().gemShared === true && use !== 'photo' ? 'Typed foods and menus with Gemini come with Pro. Premium covers meal photos.'
+  : gemMode() === 'plus' ? 'Gemini is off on this phone. Turn it on in Profile → App settings.' : 'Gemini comes with a Munchmark plan. See Profile → App settings.';
 // free users pick once: the free on-device recognizer, or Gemini with Plus
 // Plus (or the person's own key): photos and typed food go to Gemini only, never the on-device recognizer or the
 // app's own word matching. Before the one-time OK, Gemini asks first; offline, or after "Keep on-device", the free path runs.
@@ -2931,8 +2937,8 @@ function gemErrText(e){
   // the Plus server turned the key or code down (switched off, expired): say so in Settings too
   if (e && e.kind === 'plus' && e.own && plusKey() && e.status === 402 && settings().plusInfo && !settings().plusInfo.off) { settings().plusInfo.off = e.message; saveProfile(); }
   if (e && e.own) return e.message;
-  if (e && e.shared && e.kind === 'key') return 'The Munchmark Plus server isn’t working right now.';
-  if (e && e.shared && e.kind === 'net') return 'Couldn’t reach the Munchmark Plus server.';
+  if (e && e.shared && e.kind === 'key') return 'The Munchmark server isn’t working right now.';
+  if (e && e.shared && e.kind === 'net') return 'Couldn’t reach the Munchmark server.';
   if (e && e.shared && e.kind === 'rate') return e.daily ? 'Gemini’s limit for today is used up. More tomorrow.' : 'Gemini got too many requests this minute. Try again shortly.';
   switch (e && e.kind) {
     case 'key': return 'Gemini didn’t accept your key. Check it in Profile → App settings.';
@@ -3001,7 +3007,7 @@ async function labelMatch(st, done){
   }
 }
 function plusBuyHTML(cls = 'btn primary sm'){
-  return PLUS_CHECKOUT_URL ? `<a class="${cls}" href="${esc(PLUS_CHECKOUT_URL)}" target="_blank" rel="noopener">Get Plus</a>` : `<button type="button" class="${cls}" data-action="plus-soon">Get Plus</button>`;
+  return PLUS_CHECKOUT_URL ? `<a class="${cls}" href="${esc(PLUS_CHECKOUT_URL)}">See plans</a>` : `<button type="button" class="${cls}" data-action="plus-soon">See plans</button>`;
 }
 // the free on-device recognizer, or Gemini with Munchmark Plus
 function choiceHTML(ctx){
@@ -3009,13 +3015,13 @@ function choiceHTML(ctx){
     <div class="ai-opts">
       <div class="ai-opt"><span><b>On-device</b> <span class="tag">Free</span></span><small>Runs on this phone. Private and works offline, but rougher on brands, restaurant food and portions.</small>
         <button type="button" class="btn ghost sm" data-action="ai-choose" data-v="device" data-ctx="${ctx}">Use free on-device</button></div>
-      <div class="ai-opt"><span><b>Google Gemini</b> <span class="tag">Plus</span></span><small>Much better at brands, restaurant items, menus and portions. ${esc(PLUS_PRICE)}, up to ${PLUS_DAILY_LIMIT} a day. 18+.</small>
+      <div class="ai-opt"><span><b>Google Gemini</b> <span class="tag">Premium · Pro</span></span><small>Much better at brands, restaurant items, menus and portions. ${esc(PLUS_PRICE)}. 18+.</small>
         <div class="row2">${plusBuyHTML()}<button type="button" class="btn ghost sm" data-action="ai-choose" data-v="plus" data-ctx="${ctx}">I have a key or code</button></div></div>
     </div></div>`;
 }
 function consentHTML(ctx){
   const what = ctx === 'photo' ? 'this photo and your details' : ctx === 'eo' ? 'menu photos and restaurant names' : 'what you typed';
-  return `<div class="recbox gm-ask"><span><b>Recognize with Google Gemini?</b><br><span class="sub">Munchmark Plus sends ${what} to Google Gemini through Munchmark’s server. On Plus, Google’s paid tier doesn’t use it to improve its products. Google’s terms allow this only for people 18 or older. You can change this in Profile → App settings. <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></span></span>
+  return `<div class="recbox gm-ask"><span><b>Recognize with Google Gemini?</b><br><span class="sub">Your Munchmark plan sends ${what} to Google Gemini through Munchmark’s server. On a paid plan, Google’s paid tier doesn’t use it to improve its products. Google’s terms allow this only for people 18 or older. You can change this in Profile → App settings. <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></span></span>
     <div class="row2"><button type="button" class="btn primary sm" data-action="gm-consent" data-v="1" data-ctx="${ctx}">I’m 18+, use Gemini</button><button type="button" class="btn ghost sm" data-action="gm-consent" data-v="0" data-ctx="${ctx}">Keep on-device</button></div></div>`;
 }
 function gemNote(){ return String($('#photo-desc')?.value ?? S.desc.text ?? '').split(/[,;\n]+/).map(x => x.trim()).filter(c => c && pantryTagged(c) == null).join(', ').slice(0, 400); }
@@ -3040,10 +3046,10 @@ async function geminiPhoto(force = false){
 }
 async function geminiText(q){
   q = String(q || '').trim(); if (!q) { $('#type-in')?.focus(); return; }
-  if (!gemOn()) {
+  if (!gemOn('text')) {
     if (sharedAsk()) { S.gm.type = {consent:true, q}; renderTypeExtra(); return; }
     if (choiceAsk()) { S.gm.type = {choice:true, q}; renderTypeExtra(); return; }
-    toast(!navigator.onLine ? 'You’re offline. Gemini needs a connection.' : gemMode() === 'plus' ? 'Gemini is off on this phone. Turn it on in Profile → App settings.' : 'Gemini comes with Munchmark Plus. See Profile → App settings.'); return;
+    toast(gemOffText('text')); return;
   }
   const st0 = {busy:true, q, step:`Asking Gemini about “${q.length > 60 ? q.slice(0, 58) + '…' : q}”…`};
   S.gm.type = st0; renderTypeExtra();
@@ -3089,22 +3095,42 @@ async function gemTest(){
 let plusChecking = false;
 async function plusActivate(){
   const el = $('#plus-status'), v = ($('#set-plus')?.value || '').trim(); if (!el || plusChecking) return;
-  if (!v) { el.textContent = 'Paste the license key from your Munchmark Plus receipt email, or a free code.'; $('#set-plus')?.focus(); return; }
+  if (!v) { el.textContent = 'Paste your Munchmark key (it starts with sub_), or a free code.'; $('#set-plus')?.focus(); return; }
   if (!navigator.onLine) { el.textContent = 'You’re offline. Connect to activate Plus.'; return; }
   el.innerHTML = '<span class="spin"></span> Checking your license…';
   plusChecking = true;
   try {
     const r = await G.checkPlus({proxy:GEMINI_PROXY, license:v});
-    Object.assign(settings(), {plusKey:v, plusInfo:{kind:r.kind, plan:r.plan, expires:r.expires, daily:r.daily, t:Date.now()}, gemShared:true, aiChoice:'plus'});
+    Object.assign(settings(), {plusKey:v, plusInfo:{kind:r.kind, tier:r.tier, plan:r.plan, expires:r.expires, daily:r.daily, menuDaily:r.menuDaily, t:Date.now()}, gemShared:true, aiChoice:'plus'});
     G.forget(); saveProfile(); plusChecking = false;
     const q = S.gm.type?.choice ? S.gm.type.q : '';
     if (S.gm.type?.choice) S.gm.type = null;
-    renderGemStatus(); renderTypeExtra(); toast('Munchmark Plus is on. Gemini will recognize your food.');
+    renderGemStatus(); renderTypeExtra(); toast(`${r.plan || 'Your plan'} is on. Gemini will recognize your food.`);
     if (S.photo && (S.gm.photo?.choice || !S.gm.photo)) { S.gm.photo = null; geminiPhoto(true); }
-    if (q) geminiText(q);
+    if (q && gemOn('text')) geminiText(q);
   } catch (e) {
     console.warn(e); plusChecking = false;
     el.textContent = ['net', 'server'].includes(e.kind) && !e.own ? 'Couldn’t check the license right now. Try again in a minute.' : gemErrText(e);
+  }
+}
+// After a Stripe payment the buyer comes back to munchmarkai.app/?paid=cs_…: turn their plan on here.
+async function plusFromLink(){
+  const u = new URL(location.href), session = u.searchParams.get('paid');
+  if (!session) return;
+  u.searchParams.delete('paid'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+  if (!/^cs_(test|live)_[A-Za-z0-9]{6,200}$/.test(session) || !GEMINI_PROXY) { toast('That payment link looks wrong. Email munchmarksupport@gmail.com and we’ll sort it out.'); return; }
+  toast('Turning your plan on…');
+  try {
+    const r = await G.claimPlus({proxy:GEMINI_PROXY, session});
+    const already = plusKey() === r.license;
+    Object.assign(settings(), {plusKey:r.license, plusInfo:{kind:r.kind, tier:r.tier, plan:r.plan, expires:r.expires, daily:r.daily, menuDaily:r.menuDaily, t:Date.now()}, gemShared:true, aiChoice:'plus'});
+    G.forget(); saveProfile(); renderGemStatus(); renderTypeExtra();
+    toast(`${r.plan} is on. Gemini will recognize your food.`);
+    // the key is how they get the plan back on a new phone (or in the home-screen app, which keeps its own storage on iPhone)
+    if (!already) window.prompt(`${r.plan} is on. This is your Munchmark key. Copy it and keep it somewhere safe: pasting it in Profile → App settings on a new phone brings your plan back.`, r.license);
+  } catch (e) {
+    console.warn(e);
+    toast(['net', 'server'].includes(e.kind) && !e.own ? 'Couldn’t reach the Munchmark server. Open the link from your receipt email again in a minute.' : gemErrText(e));
   }
 }
 function setAiChoice(v){
@@ -3171,11 +3197,12 @@ function renderGemStatus(kcal){
     const lim = plusLimit(), until = info?.expires ? shortDate(info.expires) : '';
     const used = lim ? `${Math.min(n, lim)} of ${lim} Gemini requests used today.` : `No daily limit. ${n} Gemini request${n === 1 ? '' : 's'} today.`;
     ps.textContent = !plusKey() ? '' : info?.off ? `${info.off} Paste it again and tap Activate to recheck.`
-      : `✓ ${info?.kind === 'code' ? `${info.plan || 'Free code'} is active on this phone` : `${info?.plan || 'Munchmark Plus'} is active on this phone${until ? ` until ${until} (it renews unless canceled)` : ''}`}. ${used}${i ? ` ${G.modelName(i.model)}, Google Search ${i.search ? 'on' : 'off'}.` : ''}`;
+      : `✓ ${info?.kind === 'code' ? `${info.plan || 'Free code'} is active on this phone` : `${info?.plan || 'Your plan'} is active on this phone${until ? ` until ${until} (it renews unless canceled)` : ''}`}. ${used}${i ? ` ${G.modelName(i.model)}, Google Search ${i.search ? 'on' : 'off'}.` : ''}`;
   }
   const buy = $('#plus-buy');
-  if (buy) buy.innerHTML = plusKey() ? (st.plusInfo?.kind === 'code' ? 'To use the code on another phone, paste it there too.' : 'Manage or cancel Plus from your receipt email. To move Plus to another phone, paste the same key there.')
-    : PLUS_CHECKOUT_URL ? `${plusBuyHTML('btn ghost sm')} <span>${esc(PLUS_PRICE)}. The license key arrives by email; paste it above.</span>` : `Munchmark Plus (${esc(PLUS_PRICE)}) is coming soon. The on-device recognizer is free in the meantime.`;
+  if (buy) buy.innerHTML = plusKey() ? (st.plusInfo?.kind === 'code' ? 'To use the code on another phone, paste it there too.'
+      : `${st.plusInfo?.tier === 'premium' ? 'Premium covers Gemini for meal photos; typed foods and menus come with Pro. ' : ''}Your key is in the box above. Keep a copy somewhere safe: pasting it on a new phone brings your plan back. Manage or cancel from the receipt email Stripe sent you.`)
+    : PLUS_CHECKOUT_URL ? `${plusBuyHTML('btn ghost sm')} <span>${esc(PLUS_PRICE)}. After you pay, your plan turns on by itself.</span>` : `Munchmark plans (${esc(PLUS_PRICE)}) are coming soon. The on-device recognizer is free in the meantime.`;
   const el = $('#gem-status'); if (!el) return;
   if (!gemKey()) { el.textContent = 'Not set.'; return; }
   if (!i) { el.textContent = 'Key saved. It’s used instead of Plus. Tap Test to check it.'; return; }
@@ -3202,7 +3229,7 @@ function eoGo(){
   else { S.eo.chain = null; S.eo.kind = kindFromName(q); }
   renderMeals();
   // no USDA numbers for this place: Gemini knows most chains' published nutrition
-  if (gemOn() && !(c && c.usda)) eoGemini(c ? c.name : q);
+  if (gemOn('menu') && !(c && c.usda)) eoGemini(c ? c.name : q);
 }
 const gmMenuItem = (x, chainKey, place) => ({id:'g' + uid().slice(1), ndb:null, ai:true, src:x.source, place:place || '', name:x.name, full:x.name, chain:chainKey || null, generic:true,
   role:x.role || menuRole(x.name), retired:false, p:x.p, counts:null, printed:x.source === 'menu' ? x.kcal : null,
@@ -3221,7 +3248,7 @@ async function eoGemini(name){
 }
 async function eoPhoto(file){
   S.eo.busy = true; S.eo.err = ''; S.eo.step = 'Reading the menu…'; renderMeals();
-  if (gemOn()) {
+  if (gemOn('menu')) {
     try {
       S.eo.step = 'Gemini is reading the menu…'; renderMeals();
       const r = await G.menuFromPhoto({...gemAuth(), image:await photoB64(file, 1600), restaurant:S.eo.chain ? CHAIN_BY[S.eo.chain].name : (S.eo.q || '')});
@@ -3286,7 +3313,7 @@ function renderEatOut(el){
     ${E.busy ? `<div class="recbox"><span><span class="spin"></span> <b id="eo-step">${esc(E.step)}</b></span></div>` : ''}
     ${E.err ? `<p class="err">${esc(E.err)}</p>` : ''}
     ${sg ? `<div class="sec"><div class="sec-head"><h2 class="h">${esc(title)}</h2>${E.menu ? '<button type="button" class="linkbtn" data-action="eo-clear-menu">Clear menu</button>' : ''}</div><p class="fine">${esc(note)}</p>
-      ${!E.menu && gemOn() && !E.busy ? '<p class="fine"><button type="button" class="linkbtn" data-action="eo-gm">Get the current menu from Gemini</button></p>' : ''}${E.menu?.ai ? groundingHTML(E.menu.grounding) : ''}</div>
+      ${!E.menu && gemOn('menu') && !E.busy ? '<p class="fine"><button type="button" class="linkbtn" data-action="eo-gm">Get the current menu from Gemini</button></p>' : ''}${E.menu?.ai ? groundingHTML(E.menu.grounding) : ''}</div>
       ${sg.best.length ? `<div class="sec"><h3 class="h">Best fits for this meal</h3>${sg.best.map((c, i) => comboHTML(c, 'best', i, T)).join('')}</div>` : '<p class="fine">Nothing on this menu fits well. Try a higher calorie target.</p>'}
       ${sg.protein.length ? `<div class="sec"><h3 class="h">Most protein for the calories</h3>${sg.protein.map((c, i) => comboHTML(c, 'protein', i, T)).join('')}</div>` : ''}
       ${sg.light.length ? `<div class="sec"><h3 class="h">Lighter</h3>${sg.light.map((c, i) => comboHTML(c, 'light', i, T)).join('')}</div>` : ''}
@@ -3892,7 +3919,7 @@ document.addEventListener('click', e => {
       if (v === 'device') { setAiChoice('device'); toast('Using the free on-device recognizer. Switch anytime in Profile → App settings.'); if (b.dataset.ctx === 'eo') renderMeals(); }
       else { setAiChoice('plus'); if (b.dataset.ctx === 'eo') renderMeals(); S.bpage = 'settings'; setTab('body'); requestAnimationFrame(() => { const f = $('#set-plus'); f?.scrollIntoView({behavior:reduced() ? 'auto' : 'smooth', block:'center'}); f?.focus({preventScroll:true}); }); }
       break; }
-    case 'plus-soon': toast('Munchmark Plus is coming soon. The on-device recognizer is free in the meantime.'); break;
+    case 'plus-soon': toast('Munchmark plans are coming soon. The on-device recognizer is free in the meantime.'); break;
     case 'plus-check': plusActivate(); break;
     case 'mf-connect': mfConnect($('#set-matfuel').value); break;
     case 'mf-off': mfDisconnect(); break;
@@ -4079,7 +4106,7 @@ document.addEventListener('change', e => {
   }
   if (t.name === 'ai-mode') { setAiChoice(t.value); if (S.tab === 'eatout') renderMeals(); toast(t.value === 'plus' ? (plusKey() ? 'Gemini is on for this phone' : 'Paste your Plus license key to turn Gemini on') : 'Using the free on-device recognizer. Everything stays on this phone.'); return; }
   if (t.id === 'set-plus') {
-    if (!t.value.trim() && plusKey()) { Object.assign(settings(), {plusKey:'', plusInfo:null}); G.forget(); saveProfile(); renderGemStatus(); renderTypeExtra(); toast('Plus license removed from this phone'); }
+    if (!t.value.trim() && plusKey()) { Object.assign(settings(), {plusKey:'', plusInfo:null}); G.forget(); saveProfile(); renderGemStatus(); renderTypeExtra(); toast('Plan key removed from this phone'); }
     else if (t.value.trim() && t.value.trim() !== plusKey()) plusActivate();
     return;
   }
@@ -4175,6 +4202,7 @@ async function boot(){
   fillBodyForm(); setFdcKey(settings().fdcKey); setFdcProxy(GEMINI_PROXY); applyTheme(settings().theme || (() => { try { return localStorage.getItem('munchmark.theme'); } catch { return null; } })());
   const h = (location.hash || '').slice(1);
   mfFromLink(h);
+  plusFromLink();
   $('#b-sport').innerHTML = Object.entries(SPORTS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
   fillBodyForm();
   if (needsWelcome()) { document.body.classList.add('welcome'); renderWelcome(); setTab('welcome'); }

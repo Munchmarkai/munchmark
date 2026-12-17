@@ -46,11 +46,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // with a personal key the phone talks to Google; with Munchmark Plus it goes through the Plus server, which checks the license and adds the key
 const rootOf = proxy => { const base = String(proxy).trim().replace(/\/+$/, ''); return /^https?:\/\//i.test(base) ? base : 'https://' + base; };
-async function post(key, proxy, model, body, timeoutMs, license = ''){
+async function post(key, proxy, model, body, timeoutMs, license = '', use = 'text'){
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeoutMs);
   const root = rootOf(proxy);   // an address typed without https:// still works
   const url = key ? `${API}${model}:generateContent` : `${root}/v1beta/models/${model}:generateContent`;
-  const headers = key ? {'Content-Type':'application/json', 'x-goog-api-key':key} : {'Content-Type':'application/json', 'X-Munchmark-License':license};
+  // use tells the server what kind of request this is (photo, text, menu or test), for the plan's limits
+  const headers = key ? {'Content-Type':'application/json', 'x-goog-api-key':key} : {'Content-Type':'application/json', 'X-Munchmark-License':license, 'X-Munchmark-Use':use};
   try {
     const r = await fetch(url, {method:'POST', headers, body:JSON.stringify(body), signal:ctl.signal});
     let j = null; try { j = await r.json(); } catch {}
@@ -61,7 +62,7 @@ async function post(key, proxy, model, body, timeoutMs, license = ''){
 }
 
 // One request: walks the plan from the remembered model, falls back when a model or Search isn't available to this key.
-export async function ask({key = '', proxy = '', license = '', limit = 0, system, parts, fresh = false, timeoutMs = 60000}){
+export async function ask({key = '', proxy = '', license = '', limit = 0, use = 'text', system, parts, fresh = false, timeoutMs = 60000}){
   if (!key && !proxy) throw new GeminiError('key', 'No Gemini key.');
   if (!key && !license) throw new GeminiError('plus', 'Gemini is part of Munchmark Plus.', {own:true, shared:true});
   if (!key && limit && usedToday() >= limit) throw new GeminiError('rate', `You’ve used today’s ${limit} Gemini requests on this phone. More tomorrow; the on-device recognizer still works.`, {own:true, daily:true, shared:true});
@@ -71,12 +72,13 @@ export async function ask({key = '', proxy = '', license = '', limit = 0, system
   let last = null;
   for (let i = cap ? cap.i : 0; i < PLAN.length; i++){
     const p = PLAN[i];
+    if (!key && p.search) continue;   // members' requests skip Google Search: it costs extra per answer, and the server takes it out anyway
     const body = {contents:[{role:'user', parts}], systemInstruction:{parts:[{text:system + (p.search ? SEARCH_LINE : '')}]}, generationConfig:{}};
     if (p.search) body.tools = [{google_search:{}}];
     else body.generationConfig.responseMimeType = 'application/json';
     let res = null;
     for (let attempt = 0; attempt < 2; attempt++){
-      res = await post(key, proxy, p.model, body, timeoutMs, license);
+      res = await post(key, proxy, p.model, body, timeoutMs, license, use);
       if (res.ok) { countUse(); break; }
       const kind = classify(res.status, res.j), wait = retryDelay(res.j);
       if (attempt === 0 && ((kind === 'rate' && wait != null && wait <= 12) || kind === 'server')) { await sleep(((kind === 'rate' ? wait : 1.5) + 0.5) * 1000); continue; }
@@ -199,26 +201,26 @@ ${MENU_SHAPE}`;
 /* ---------- tasks ---------- */
 export async function foodFromPhoto({key, proxy, license, limit, image, mime = 'image/jpeg', note = ''}){
   const parts = [{inline_data:{mime_type:mime, data:image}}, {text:note ? `The person's note: ${note}` : 'No note from the person.'}];
-  const r = await ask({key, proxy, license, limit, system:PHOTO_SYSTEM, parts});
+  const r = await ask({key, proxy, license, limit, use:'photo', system:PHOTO_SYSTEM, parts});
   const j = parseJSON(r.text);
   if (!j) throw new GeminiError('bad', 'Gemini’s answer couldn’t be read.');
   return {...r, items:items(j), notes:str(j.notes, 200), cut:!!j.cut};
 }
 export async function foodFromText({key, proxy, license, limit, text}){
-  const r = await ask({key, proxy, license, limit, system:TEXT_SYSTEM, parts:[{text:`What I ate: ${text}`}]});
+  const r = await ask({key, proxy, license, limit, use:'text', system:TEXT_SYSTEM, parts:[{text:`What I ate: ${text}`}]});
   const j = parseJSON(r.text);
   if (!j) throw new GeminiError('bad', 'Gemini’s answer couldn’t be read.');
   return {...r, items:items(j), notes:str(j.notes, 200), cut:!!j.cut};
 }
 export async function menuFromPhoto({key, proxy, license, limit, image, mime = 'image/jpeg', restaurant = ''}){
   const parts = [{inline_data:{mime_type:mime, data:image}}, {text:restaurant ? `The restaurant is ${restaurant}.` : 'Read this menu.'}];
-  const r = await ask({key, proxy, license, limit, system:MENU_PHOTO_SYSTEM, parts, timeoutMs:90000});
+  const r = await ask({key, proxy, license, limit, use:'menu', system:MENU_PHOTO_SYSTEM, parts, timeoutMs:90000});
   const j = parseJSON(r.text);
   if (!j) throw new GeminiError('bad', 'Gemini’s answer couldn’t be read.');
   return {...r, restaurant:str(j.restaurant, 40), items:items(j), cut:!!j.cut};
 }
 export async function menuForName({key, proxy, license, limit, name}){
-  const r = await ask({key, proxy, license, limit, system:MENU_NAME_SYSTEM, parts:[{text:`Restaurant: ${name}`}], timeoutMs:90000});
+  const r = await ask({key, proxy, license, limit, use:'menu', system:MENU_NAME_SYSTEM, parts:[{text:`Restaurant: ${name}`}], timeoutMs:90000});
   const j = parseJSON(r.text);
   if (!j) throw new GeminiError('bad', 'Gemini’s answer couldn’t be read.');
   return {...r, restaurant:str(j.restaurant, 40) || name, items:items(j), cut:!!j.cut};
@@ -226,12 +228,12 @@ export async function menuForName({key, proxy, license, limit, name}){
 // Settings check: a tiny question that shows which model answers and whether Google Search is on
 export async function testKey(auth){
   const {key = '', proxy = '', license = ''} = typeof auth === 'string' ? {key:auth} : auth;
-  const r = await ask({key, proxy, license, fresh:true, timeoutMs:30000, system:'Answer with only a JSON object like {"kcal":0}.', parts:[{text:'How many calories are in a McDonald\'s Big Mac in the US?'}]});
+  const r = await ask({key, proxy, license, use:'test', fresh:true, timeoutMs:30000, system:'Answer with only a JSON object like {"kcal":0}.', parts:[{text:'How many calories are in a McDonald\'s Big Mac in the US?'}]});
   const j = parseJSON(r.text);
   return {model:r.model, search:r.search, kcal:j && Number(j.kcal) > 0 ? Math.round(Number(j.kcal)) : null};
 }
 
-// Munchmark Plus: ask the Plus server whether this license key works. {plan, expires, daily}
+// Munchmark Plus: ask the Plus server whether this key works. {kind, tier, plan, expires, daily, menuDaily}
 export async function checkPlus({proxy, license}){
   if (!proxy) throw new GeminiError('plus', 'Munchmark Plus isn’t set up in this copy of the app.', {own:true});
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
@@ -242,7 +244,24 @@ export async function checkPlus({proxy, license}){
   } catch (e) {
     throw new GeminiError('net', e && e.name === 'AbortError' ? 'The Plus server took too long to answer.' : 'Couldn’t reach the Plus server.', {shared:true});
   } finally { clearTimeout(t); }
-  if (r.ok && j && j.ok) return {kind:j.kind || 'license', plan:j.plan || 'Munchmark Plus', expires:j.expires || null, daily:j.daily || 0};
+  if (r.ok && j && j.ok) return {kind:j.kind || 'license', tier:j.tier || 'pro', plan:j.plan || 'Munchmark Pro', expires:j.expires || null, daily:j.daily || 0, menuDaily:j.menuDaily || 0};
+  const e = (j && j.error) || {};
+  throw new GeminiError(e.macrolens || classify(r.status, j), e.message || `HTTP ${r.status}`, {status:r.status, own:!!e.macrolens, shared:true});
+}
+
+// After a Stripe payment: the thank-you link carries the Checkout Session ID. The server checks with Stripe that it
+// was paid and answers with the member's key (the subscription ID) and their plan.
+export async function claimPlus({proxy, session}){
+  if (!proxy) throw new GeminiError('plus', 'Munchmark plans aren’t set up in this copy of the app.', {own:true});
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
+  let r, j = null;
+  try {
+    r = await fetch(`${rootOf(proxy)}/plus/claim`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({session:String(session || '').trim()}), signal:ctl.signal});
+    try { j = await r.json(); } catch {}
+  } catch (e) {
+    throw new GeminiError('net', e && e.name === 'AbortError' ? 'The Munchmark server took too long to answer.' : 'Couldn’t reach the Munchmark server.', {shared:true});
+  } finally { clearTimeout(t); }
+  if (r.ok && j && j.ok && j.license) return {license:j.license, kind:j.kind || 'stripe', tier:j.tier || 'pro', plan:j.plan || 'Munchmark Pro', expires:j.expires || null, daily:j.daily || 0, menuDaily:j.menuDaily || 0};
   const e = (j && j.error) || {};
   throw new GeminiError(e.macrolens || classify(r.status, j), e.message || `HTTP ${r.status}`, {status:r.status, own:!!e.macrolens, shared:true});
 }
