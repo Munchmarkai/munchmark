@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icons/mark.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Munchmark plans</title>
+<meta name="description" content="Munchmark is a free calorie tracker that runs on your phone. Premium and Pro add Google Gemini for photos, typed foods and restaurant menus.">
+<style>
+  :root{--bg:#F2F4EE;--surface:#FFFFFF;--ink:#17201A;--muted:#55605A;--line:#D8DDD3;--accent:#2E7A4D;--on-accent:#FFFFFF;--soft:#E3EEE6}
+  @media (prefers-color-scheme: dark){:root{--bg:#020301;--surface:#0F1411;--ink:#E8EDE9;--muted:#A3ADA6;--line:#2A322D;--accent:#6CC491;--on-accent:#0F1311;--soft:#13261A}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  main{max-width:760px;margin:0 auto;padding:24px 16px 64px}
+  h1{font-size:28px;margin:8px 0 4px;letter-spacing:-.01em} h2{font-size:19px;margin:32px 0 8px}
+  a{color:var(--accent)} .muted{color:var(--muted);font-size:14px}
+  .toggle{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;margin:18px 0 6px;background:var(--surface)}
+  .toggle button{font:inherit;font-size:15px;font-weight:650;border:0;border-radius:999px;padding:7px 16px;background:none;color:var(--muted);cursor:pointer}
+  .toggle button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+  .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px}
+  .plan{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
+  .plan.best{border:2px solid var(--accent)}
+  .plan h3{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .tag{font-size:12px;font-weight:700;color:var(--accent);background:var(--soft);border-radius:999px;padding:2px 8px}
+  .price{font-size:28px;font-weight:750;margin:0}.price small{font-size:14px;font-weight:500;color:var(--muted)}
+  .plan ul{margin:0;padding-left:20px} .plan li{margin:3px 0}
+  .buy{margin-top:auto;display:block;text-align:center;text-decoration:none;font-weight:700;border-radius:12px;padding:11px 14px;background:var(--accent);color:var(--on-accent);border:1px solid var(--accent)}
+  .buy.ghost{background:none;color:var(--accent)}
+  .buy[aria-disabled=true]{opacity:.5;pointer-events:none}
+  .offer{background:var(--soft);border-radius:12px;padding:10px 14px;margin:14px 0 0;font-weight:600}
+  ol li{margin:4px 0}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<main>
+<p><a href="./">← Back to Munchmark</a></p>
+<h1>Munchmark plans</h1>
+<p>The calorie tracker is free and runs on your phone. A plan adds Google Gemini, which is much better at brands, restaurant food, menus and portions.</p>
+
+<div class="toggle" role="group" aria-label="Billing">
+  <button type="button" id="yearly" aria-pressed="true">Yearly</button>
+  <button type="button" id="monthly" aria-pressed="false">Monthly</button>
+</div>
+<p class="offer" id="offer" hidden></p>
+<p class="muted" id="soon" hidden>Plans go on sale soon. Everything free in the app works today.</p>
+
+<div class="plans">
+  <section class="plan">
+    <h3>Basic <span class="tag">Free</span></h3>
+    <p class="price">$0</p>
+    <ul>
+      <li>Calorie, macro and water tracking</li>
+      <li>On-device photo recognizer and label reader</li>
+      <li>Barcode and food database search</li>
+      <li>Works offline, stays on your phone</li>
+    </ul>
+    <a class="buy ghost" href="./">Open the app</a>
+  </section>
+  <section class="plan">
+    <h3>Premium</h3>
+    <p class="price" data-price="premium"></p>
+    <ul>
+      <li>Everything in Basic</li>
+      <li>Gemini recognizes your meal photos</li>
+      <li>Up to 5 photos a day</li>
+    </ul>
+    <a class="buy ghost" data-buy="premium" href="#">Get Premium</a>
+  </section>
+  <section class="plan best">
+    <h3>Pro <span class="tag">Best value</span></h3>
+    <p class="price" data-price="pro"></p>
+    <ul>
+      <li>Everything in Premium</li>
+      <li>Gemini for typed foods and restaurant menus too</li>
+      <li>Up to 12 Gemini answers a day, 3 of them menus</li>
+    </ul>
+    <a class="buy" data-buy="pro" href="#">Get Pro</a>
+  </section>
+</div>
+<p class="muted">Plans are for people 18 and older, because Google’s terms for Gemini require it. Stripe handles the payment and sends your receipt; Munchmark never sees your card. After you pay, you come back to the app and your plan turns on by itself. Cancel anytime from the link in your receipt email. <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></p>
+
+<h2 id="install">Put Munchmark on your home screen</h2>
+<p>Munchmark is a web app, so there’s nothing to download from a store. Add it to your home screen once and it opens like any other app, even offline.</p>
+<p><b>Android (Chrome)</b></p>
+<ol>
+  <li>Open <a href="./">munchmarkai.app</a> in Chrome.</li>
+  <li>Tap the ⋮ menu at the top right.</li>
+  <li>Tap <b>Add to Home screen</b> (or <b>Install app</b>), then <b>Install</b>.</li>
+</ol>
+<p><b>iPhone (Safari)</b></p>
+<ol>
+  <li>Open <a href="./">munchmarkai.app</a> in Safari.</li>
+  <li>Tap the Share button (the square with the arrow).</li>
+  <li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+</ol>
+<p class="muted">On iPhone, the home-screen app keeps its own storage. If you bought a plan in Safari, open Profile → App settings in the home-screen app and paste the key the app showed you after paying.</p>
+</main>
+<script type="module">
+import { CHECKOUT, PRICES, FOUNDING_OFFER } from './js/config.js';
+const $ = s => document.querySelector(s);
+const any = Object.values(CHECKOUT).some(Boolean);
+let every = 'yearly';
+function render(){
+  $('#yearly').setAttribute('aria-pressed', String(every === 'yearly'));
+  $('#monthly').setAttribute('aria-pressed', String(every === 'monthly'));
+  for (const tier of ['premium', 'pro']) {
+    const k = tier + (every === 'yearly' ? 'Yearly' : 'Monthly');
+    $(`[data-price="${tier}"]`).innerHTML = `${PRICES[k] || ''} <small>${every === 'yearly' ? 'a year' : 'a month'}</small>`;
+    const a = $(`[data-buy="${tier}"]`), url = CHECKOUT[k];
+    if (url) { a.href = url; a.removeAttribute('aria-disabled'); } else { a.href = '#'; a.setAttribute('aria-disabled', 'true'); }
+  }
+  $('#offer').hidden = !FOUNDING_OFFER || every !== 'yearly' || !any;
+  $('#offer').textContent = FOUNDING_OFFER;
+  $('#soon').hidden = any;
+}
+$('#yearly').addEventListener('click', () => { every = 'yearly'; render(); });
+$('#monthly').addEventListener('click', () => { every = 'monthly'; render(); });
+render();
+</script>
+</body>
+</html>

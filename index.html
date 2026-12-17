@@ -444,14 +444,14 @@
       <div class="field" id="ai-field"><span class="lbl">Food recognition <span class="hint">photos, menus and foods the app can’t find</span></span>
         <div class="ai-opts" role="radiogroup" aria-label="Food recognition">
           <label class="ai-opt pick" for="ai-device"><input type="radio" name="ai-mode" value="device" id="ai-device"><span><b>On-device</b> <span class="tag">Free</span><small>The downloadable recognizer, label reader and food database, all on this phone. Private and works offline, but rougher on brands, restaurant food and portions.</small></span></label>
-          <label class="ai-opt pick" for="ai-plus" id="ai-plus-opt"><input type="radio" name="ai-mode" value="plus" id="ai-plus"><span><b>Google Gemini</b> <span class="tag">Plus</span><small><span class="price" id="plus-price"></span> Much better at brands, flavors, restaurant items, menus and portions. Up to 15 requests a day. For people 18 and older.</small></span></label>
+          <label class="ai-opt pick" for="ai-plus" id="ai-plus-opt"><input type="radio" name="ai-mode" value="plus" id="ai-plus"><span><b>Google Gemini</b> <span class="tag">Premium · Pro</span><small><span class="price" id="plus-price"></span> Much better at brands, flavors, restaurant items, menus and portions. Premium: meal photos, 5 a day. Pro: photos, typed foods and menus, 12 a day. For people 18 and older.</small></span></label>
         </div>
         <div id="plus-box" class="plus-box" hidden>
-          <label for="set-plus">Plus license key or free code</label>
-          <div class="fix-row"><input type="text" class="secret" id="set-plus" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="License key from your receipt email, or a code"><button type="button" class="btn primary sm" data-action="plus-check">Activate</button></div>
+          <label for="set-plus">Munchmark key or free code</label>
+          <div class="fix-row"><input type="text" class="secret" id="set-plus" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="Your key (sub_…) or a code"><button type="button" class="btn primary sm" data-action="plus-check">Activate</button></div>
           <p class="fine" id="plus-status" aria-live="polite"></p>
           <p class="fine" id="plus-buy"></p>
-          <p class="fine">Activating confirms you’re 18 or older and agree that photos, menus and typed foods you ask about go to Google Gemini through Munchmark’s server. On Plus, Google’s paid tier doesn’t use them to improve its products. <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a></p>
+          <p class="fine">Activating confirms you’re 18 or older and agree that photos, menus and typed foods you ask about go to Google Gemini through Munchmark’s server. On a paid plan, Google’s paid tier doesn’t use them to improve its products. <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a></p>
         </div>
         <details class="help"><summary>Advanced: use your own Gemini API key</summary>
           <label for="set-gem">Your Gemini API key</label>
