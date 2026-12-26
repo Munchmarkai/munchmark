@@ -1,0 +1,261 @@
+import {pic, venueSVG, potSVG} from '../../js/art.js';
+import {K, G, Y, R, B, B2, P, L, C, O, cl, lerp, pr, out, inn, io, back, pop, E, kf, rnd, T, title, g, gxy, rect, card, circ, check, BITES, mark, burst, ring, POSE, mix, run, M, land, arc} from './lib.js';
+export const PLANS = [['Lite', '$5.99'], ['Premium', '$11.99'], ['Pro', '$15.99']], PLANS_LINE = 'Add Google Gemini. Yearly plans:';   // from the business plan, Dec 26 2026; change here if prices change
+export const SITE = 'munchmarkai.app';
+const put = (html, x, y, w, h) => html.replace(/<svg([^>]*?)viewBox="([^"]+)"/, `<svg$1 x="${x}" y="${y}" width="${w}" height="${h}" style="width:${w}px;height:${h}px;max-width:none" viewBox="$2"`);
+const pc = {}, p = (n, x, y, w, r = 0, s = 1) => g(x, y, s, r, pc[n + w] ||= put(pic(n), -w / 2, -w / 2, w, w));
+const I = `stroke="${K}" stroke-linecap="round" stroke-linejoin="round"`;
+const num = n => Math.round(n).toLocaleString('en-US');
+const wave = (y, W, H, t, amp = 14, sp = 160, col = B) => { let d = `M0 ${H + 60} L0 ${y}`; for (let x = 0; x <= W + 20; x += 20) d += ` L${x} ${y + amp * Math.sin((x + t * sp) / 62) + amp * .4 * Math.sin((x - t * sp * .7) / 29)}`; return `<path d="${d} L${W + 20} ${H + 60} Z" fill="${col}"/>`; };
+
+/* ---- shared pieces ---- */
+const tag = (px, ang, sc, front, sxf = 1, y0 = 0) => `<g transform="translate(${px} ${y0 - 40}) rotate(${ang})"><path d="M0 -300 V${150 * sc}" ${I} stroke-width="5" fill="none"/><g transform="translate(0 ${110 * sc}) scale(${sc * sxf} ${sc})"><path d="M-190 130 L0 10 L190 130 V610 H-190z" fill="${front ? L : R}" ${I} stroke-width="7"/><circle cx="0" cy="92" r="20" fill="${C}" ${I} stroke-width="5"/>${front
+  ? T('hd', '$0', 0, 370, 205) + T('d', 'Free to use.', 0, 480, 46)
+  : T('hd', '$$$', 0, 330, 150) + `<rect x="-50" y="440" width="100" height="84" rx="14" fill="${Y}" ${I} stroke-width="5"/><path d="M-30 440 v-26 a30 30 0 0 1 60 0 v26" fill="none" ${I} stroke-width="9"/><circle cx="0" cy="482" r="9" fill="${K}"/>`}</g></g>`;
+
+/* 1 · 0-4 s · the price wall */
+function s1(s, t, V, W, H){
+  const gy = V ? 1150 : 760, px = V ? 500 : 800, sc = V ? .98 : .96, y0 = V ? 260 : 0, ms = V ? 1.75 : 2;
+  const dropY = -760 * (1 - pop(s, .02, .55)), u = s - 3, hit = u > 0 ? -13 * Math.exp(-u * 2.6) * Math.sin(u * 11) : 0, ang = hit + 1.6 * Math.sin(s * 2.2);
+  const x0 = V ? 70 : 170, x1 = V ? 185 : 420, xh = px - 190 * sc - 26 * ms;
+  let o = {}, x, face = 'happy', dy = 0, look = [3, 0];
+  if (s < 2) { const st = cl((s - .25) / 1.5) * 4, k = Math.floor(st), f = st - k; x = lerp(-120, x1, (k + io(cl(f * 1.6))) / 4); dy = -16 * Math.sin(Math.PI * cl(f * 1.6)); o = mix({...POSE.stand, aL: [-26, -34, 14], aR: [26, -34, -14]}, {...POSE.leap, aL: [-26, -34, 14], aR: [26, -34, -14]}, Math.sin(Math.PI * cl(f * 1.6)) * .7); o.rot = 4; }
+  else if (s < 2.42) { x = x1 - 30 * E(s, 2, 2.4); o = {...mix(POSE.stand, POSE.point, E(s, 2, 2.2)), rot: -8 * E(s, 2.2, 2.4), ...land(s, 1.75)}; face = 'open'; }
+  else if (s < 3) { const k = pr(s, 2.42, 3); x = lerp(x1 - 30, xh, k * k); o = run(s * 3.6); face = 'open'; }
+  else { const q = E(s, 3, 3.2, out); x = xh - 55 * q + 70 * E(s, 3.42, 3.55); o = {...mix(POSE.ouch, POSE.point, E(s, 3.4, 3.52)), rot: -17 * q * (1 - E(s, 3.36, 3.5)), ...land(s, 3, .16)}; face = s < 3.4 ? 'bonk' : 'open'; look = [3, -1]; }
+  const bx = px - 176 * sc, by = y0 + (V ? 330 : 270), big = Math.hypot(W, H) * 1.1, gr = E(s, 3.72, 3.98, inn);
+  const apX = V ? 790 : 1190, bite = (at, dx, dy, r) => circ(bx + dx, by + dy, r * back(pr(s, at, at + .12)) + big * gr, G);
+  return rect(0, 0, W, H, C) + rect(0, gy, W, H, '#F0E4C4') + p('apple', apX, gy - 74 - 6 * Math.abs(Math.sin(s * Math.PI * 2)), 170, 5 * Math.sin(s * 6))
+    + `<g transform="translate(0 ${dropY})">${tag(px, ang, sc, false, 1, y0)}</g>`
+    + (V ? title('d', 'Tracking food', 450, 1262, 78, s, .6) + title('d', 'got expensive.', 450, 1350, 78, s, .75) : title('d', 'Tracking food got expensive.', 800, 852, 58, s, .6))
+    + bite(3.55, 0, 0, 50) + bite(3.64, 30, 66, 48) + bite(3.72, 0, 132, 46) + (gr > .06 ? '' : M(t, {x, gy, s: ms, dy: dy - 70 * Math.sin(pr(s, 3.42, 3.95) * Math.PI), face, look, ...o})) + burst(s, 3, xh + 60, gy - 190, 9, [Y, O, '#fff'], 520, 3) + ring(s, 3, xh + 60, gy - 190, 90, O, 18);
+}
+
+/* 2 · 4-8 s · the bite */
+function s2(s, t, V, W, H){
+  const cx = W / 2, cy = V ? 520 : 355, w = V ? 640 : 520, u = w / 120, sc = .55 + .45 * pop(s, -.02, .5);
+  const b = [.5, 1, 1.5].map(a => back(pr(s, a - .03, a + .1))), at = i => [cx + (BITES[i][0] - 60) * u, cy + (BITES[i][1] - 60) * u], ms = V ? 1.7 : 1.6;
+  const spots = BITES.map((_, i) => { const [x, y] = at(i), dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy); return [x + dx / l * 62 * ms * .75 + 10, Math.max(y + dy / l * 40 * ms + 40, V ? 0 : 122 * ms)]; });
+  const wy = cy + w / 2 + (V ? 150 : 92), fs = V ? 106 : 118, homeX = cx + (V ? 270 : 545), homeG = V ? wy + 430 : wy + 20;
+  let x, y, o, face = 'open', flip = true, rot = 0;
+  if (s < .5) { const k = pr(s, .08, .5); [x, y] = arc(k, W + 160, V ? 900 : 640, ...spots[0], 190); o = POSE.leap; rot = -40 * (1 - k); }
+  else if (s < 1.72) { const i = s < 1 ? 0 : s < 1.5 ? 1 : 2, a = .5 + i * .5, k = i < 2 ? pr(s, a + .24, a + .5) : 0, n = spots[Math.min(2, i + 1)]; [x, y] = k ? arc(io(k), ...spots[i], ...n, 60) : spots[i]; const ch = Math.sin(cl((s - a) / .24) * Math.PI * 2); o = {...mix(POSE.eat, POSE.leap, Math.sin(k * Math.PI)), sy: 1 + .05 * ch, sx: 1 - .05 * ch}; face = k ? 'open' : 'munch'; rot = -8 - i * 5; }
+  else { const k = pr(s, 1.72, 2.2), e = [homeX, homeG - 55 * ms]; [x, y] = arc(k, ...spots[2], ...e, 120); const h = s > 2.2 && s < 3.3 ? Math.abs(Math.sin((s - 2.25) * Math.PI * 2)) : 0; y -= 46 * h; rot = k < 1 ? 360 * io(k) : 0; o = {...mix(POSE.leap, POSE.cheer, k), ...land(s, 2.2)}; }
+  const z = Math.exp(4.2 * E(s, 3.3, 3.98, k => k ** 2.2)) , fx = cx + 20 * u, fy = cy + 26 * u, fade = E(s, 3.66, 3.96, x => x);
+  const scene = g(cx, cy, sc, 0, mark(0, 0, w, '#fff', G, b))
+    + BITES.map((_, i) => burst(s, .5 + i * .5, ...at(i), 8, ['#fff', '#fff', '#D8F2DF'], 300, 20 + i * 9, 1300, 13)).join('')
+    + title('d', 'munchmark', cx, wy, fs, s, 1.62, {fill: '#fff'}) + title('b', 'Calories without the markup.', cx, wy + (V ? 92 : 78), V ? 54 : 50, s, 2.05, {fill: '#D8F2DF'})
+    + M(t, {x, y, s: ms, flip, rot, face, ...o});
+  return rect(0, 0, W, H, G) + `<g transform="translate(${lerp(fx, W / 2, 1 - 1 / z)} ${lerp(fy, H / 2, 1 - 1 / z)}) scale(${z}) translate(${-fx} ${-fy})">${scene}</g>` + (fade ? rect(0, 0, W, H, '#fff', 0, `opacity="${fade}"`) : '');
+}
+
+/* 3 · 8-12 s · one button */
+const FAN = [['Food', 'apple', -1, 0], ['Water', 'drop', -.45, 1], ['Weight', 'sun', .45, 1], ['Activity', 'shoe', 1, 0]];
+function s3(s, t, V, W, H){
+  const cx = W / 2, by = V ? 1130 : 735, up = (1 - out(pr(s, 0, .4))) * 500, pw = V ? W : 940, ms = V ? 1.6 : 1.5, rx = V ? 305 : 370, br = 92;
+  const sq = land(s, .5, .3), hop = [1, 1.5, 2].reduce((a, q) => a + (s > q - .2 && s < q + .2 ? Math.cos((s - q) / .4 * Math.PI) : 0), 0);
+  const pos = FAN.map(([, , x, hi]) => [cx + x * rx, by - (hi ? (V ? 480 : 430) : (V ? 265 : 245))]);
+  const top = by - br * sq.sy + 10; let x = cx, y = top - 55 * ms, o = POSE.cheer, face = 'open', rot = 0, look = [0, 0], sp = {};
+  if (s < .5) { const k = pr(s, .1, .5); y = lerp(-160, top - 55 * ms, k * k); o = POSE.leap; rot = -20 * (1 - k); }
+  else if (s < 2.75) { y -= 50 * hop; const i = Math.min(3, Math.floor((s - .5) / .5)); look = [[-4, -1], [-2, -3], [2, -3], [4, -1]][i]; o = mix(POSE.cheer, POSE.leap, hop); sp = land(s, .5); rot = [-8, -4, 4, 8][i] * .8; }
+  else { const k = pr(s, 2.75, 3.2); [x, y] = arc(k, cx, top - 55 * ms, pos[0][0], pos[0][1] - 76 - 40 * ms, 150); rot = -360 * io(k); o = mix(POSE.leap, POSE.cheer, k); sp = land(s, 3.2); }
+  const grow = E(s, 3.35, 3.95, inn);
+  const items = FAN.map(([n, ic, , ], i) => { const k = pop(s, .5 + i * .5, .5); if (!k) return ''; const X = lerp(cx, pos[i][0], k), Yy = lerp(by, pos[i][1], k), gone = i ? 1 - E(s, 3.3, 3.5) : 1; return circ(X + 6, Yy + 8, 78 * k * gone, K, 'opacity=".14"') + circ(X, Yy, 78 * k * gone, i ? C : Y) + p(ic, X, Yy, 94, 0, k * gone * (1 + .12 * Math.sin(cl((s - .5 - i * .5) / .5) * Math.PI))) + (k > .7 ? T('d', n, X, Yy + 120, V ? 36 : 32, K, 'middle', `opacity="${cl((k - .7) * 5) * (1 - E(s, 3.2, 3.4))}"`) : ''); }).join('');
+  const nav = `<g transform="translate(0 ${up})">${V ? '' : `<path d="M${cx - pw / 2 + 60} 60 h${pw - 120} a60 60 0 0 1 60 60 V${H} H${cx - pw / 2} V120 a60 60 0 0 1 60 -60z" fill="#F4F8F2"/>`}${rect(cx - pw / 2, by - 12, pw, H, G)}${['Today', 'History', '', 'Foods', 'Profile'].map((n, i) => n ? T('b', n, cx + (i - 2) * pw * .2, by + 98, V ? 32 : 30, '#fff') : '').join('')}${gxy(cx, by, sq.sx, sq.sy, 0, circ(0, 0, br, Y) + g(0, 0, 1, 45 * pop(s, .5, .5), `<path d="M0 -38v76M-38 0h76" ${I} stroke-width="13"/>`))}</g>`;
+  return rect(0, 0, W, H, V ? '#F4F8F2' : '#fff') + nav + (V ? title('d', 'One button', cx, 330, 92, s, 1.0) + title('d', 'for everything.', cx, 430, 92, s, 1.12) : title('d', 'One button for everything.', cx, 155, 56, s, 1.0))
+    + ring(s, .5, cx, by, 190, Y, 26) + items + (grow ? circ(pos[0][0], pos[0][1], 78 + grow * Math.hypot(W, H), Y) + p('apple', pos[0][0], pos[0][1], 94, 0, 1 - pr(s, 3.5, 3.8)) : '') + M(t, {x, y, s: ms, rot, face, look, ...o, ...sp});
+}
+
+/* 4 · 12-18 s · snap, scan, type */
+const plate = `<circle r="140" fill="${C}" ${I} stroke-width="5"/><circle r="108" fill="#fff" ${I} stroke-width="4"/><path d="M-88 -20 a92 92 0 0 1 88 -70 l0 74z" fill="${L}" ${I} stroke-width="5"/><path d="M10 -90 a92 92 0 0 1 84 86 l-84 6z" fill="${Y}" ${I} stroke-width="5"/><path d="M-92 4 h186 a94 90 0 0 1 -186 0z" fill="${O}" ${I} stroke-width="5"/><path d="M-50 30 q22 -14 44 0 M10 44 q22 -14 44 0" fill="none" ${I} stroke-width="5"/><path d="M-60 -36 q8 -18 24 -22 M-34 -28 q6 -18 18 -24" fill="none" ${I} stroke-width="4"/>`;
+const BARS = [0, 14, 34, 46, 66, 90, 102, 122, 136, 152].map((d, i) => rect(-82 + d, 0, i % 3 ? 7 : 13, 98, K)).join('');
+const LINE1 = '2 eggs, 2 slices', LINE2 = 'toast, 1 tbsp butter';
+function s4(s, t, V, W, H){
+  const cyc = V ? 700 : 410, X = V ? k => 450 + (k - kf(s, [[1.72, 0], [2.12, 1], [3.72, 1], [4.12, 2]])) * 860 : k => 300 + k * 500, z = V ? 1.42 : 1, cz = V ? 1 : kf(s, [[3.75, 1.15], [4.3, 1]]), ccx = V ? 450 : kf(s, [[0, 330], [1.7, 330], [2.15, 760], [3.75, 760], [4.3, 800]]), ccy = V ? 800 : kf(s, [[3.75, 418], [4.3, 450]]);
+  const names = ['Snap it', 'Scan it', 'Type it'], res = ['Chicken bowl · 653 kcal', 'Granola · 210 kcal', '3 foods · 402 kcal'];
+  const typed = Math.floor(cl((s - 4.35) / 1.0) * (LINE1.length + LINE2.length)), flash = s > 1 ? 1 - E(s, 1, 1.3, out) : 0, beam = kf(s, [[2.4, 0], [2.9, 1], [3.4, 0]]);
+  const hopT = [4.3, 4.6, 4.9, 5.2], inner = [
+    (() => { const f = 1 + .1 * (1 - out(pr(s, .4, 1))); return g(0, -25, 1, 0, plate) + `<path transform="translate(0 -25) scale(${f})" d="M-190 -130v-45h45M190 -130v-45h-45M-190 130v45h45M190 130v45h-45" fill="none" stroke="${G}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>` + rect(-240, -260, 480, 520, '#fff', 34, `opacity="${flash}"`); })(),
+    rect(-140, -200, 280, 350, P, 22, `${I} stroke-width="5"`) + T('d', 'Granola', 0, -120, 48) + p('banana', 0, -62, 70) + rect(-100, -20, 200, 130, '#fff', 0, `${I} stroke-width="5"`) + `<g transform="translate(0 -4)">${BARS}</g>` + (s > 2.4 && s < 3.5 ? rect(-125, -14 + 118 * beam, 250, 10, R, 5) + rect(-125, -30 + 118 * beam, 250, 42, R, 12, 'opacity=".2"') : ''),
+    rect(-205, -205, 410, 170, '#E8EFE5', 24) + T('hd', LINE1.slice(0, typed) + (typed < LINE1.length && s * 4 % 1 < .6 ? '|' : ''), -182, -140, 36, K, 'start') + T('hd', LINE2.slice(0, Math.max(0, typed - LINE1.length)), -182, -78, 36, K, 'start') + [0, 1, 2].map(r => Array.from({length: 7 - r}, (_, i) => { const hit = hopT.findIndex((h, j) => s > h - .02 && s < h + .16 && r === 2 && i === [0, 2, 3, 4][j]) >= 0; return rect(-194 + r * 28 + i * 56, -5 + r * 66 + (hit ? 7 : 0), 46, 54, hit ? L : '#E8EFE5', 10); }).join('')).join('')];
+  const cards = [0, 1, 2].map(k => { const at = V ? -1 : k * 2 - .1, a = V ? 1 : pop(s, at + .15, .5); if (!a) return ''; const st = pop(s, k * 2 + 1.5, .4); return g(X(k), cyc, z * a, (1 - a) * 8, card(-240, -260, 480, 520) + inner[k] + (st > 0 ? g(0, 210, cl(st, 0, 1.2), 0, rect(-190, -34, 380, 68, G, 34) + T('b', res[k], 0, 11, 30, '#fff')) + check(222, -238, st * 1.5) : '')) + (V ? title('d', names[k], X(k), 280, 104, s, Math.max(.1, k * 2 - .1)) : title('d', names[k], X(k), 112, 58, s, k * 2 + .15)); }).join('');
+  // the monkey: photographer, scanner, typist
+  const ms = V ? 1.7 : 1.35, kz = V ? 1.45 : 1.08, gy = V ? 1190 : 760; let sm = ms, x, y, o = POSE.stand, face = 'happy', rot = 0, flip = false, hold = '', sp = {};
+  const P0 = [V ? 210 : 130, gy - 55 * ms], P1 = [V ? 210 : 590, gy - 55 * ms], key = j => [X(2) + z * [-115, -3, 53, 109][j], cyc + z * 130 - 50 * kz];
+  if (s < .45) { const k = pr(s, 0, .45); [x, y] = arc(k, V ? 145 : 8, V ? 720 : 335, ...P0, 200); o = POSE.leap; rot = 360 * io(k); }
+  else if (s < 1.6) { [x, y] = P0; o = {...POSE.point, aR: [40, -46, -8]}; hold = `<rect x="20" y="-72" width="48" height="34" rx="7" fill="${K}"/><circle cx="44" cy="-55" r="10" fill="${B}" stroke="#fff" stroke-width="3"/>`; sp = land(s, 1, .12); if (s > 1.05) face = 'open'; }
+  else if (s < 2.3) { const k = pr(s, 1.6, 2.3); x = lerp(P0[0], P1[0], io(k)); y = P0[1]; const r = run(s * 3.2); o = r; y += r.dy * ms; rot = r.rot; }
+  else if (s < 3.7) { [x, y] = P1; o = {...POSE.point, aR: [58, lerp(-64, -18, beam), -6]}; face = s > 3.4 ? 'open' : 'happy'; if (s > 3.45) { o = POSE.cheer; y -= 40 * Math.sin(pr(s, 3.45, 3.7) * Math.PI); } }
+  else if (s < 4.3) { const k = pr(s, 3.75, 4.3); sm = lerp(ms, kz, k); [x, y] = arc(k, ...P1, ...key(0), V ? 160 : 210); o = POSE.leap; face = 'open'; rot = 360 * io(k); }
+  else { sm = kz; const j = Math.min(3, Math.floor((s - 4.3) / .3)), a = 4.3 + j * .3, k = j < 3 ? pr(s, a + .06, a + .3) : 0; [x, y] = k ? arc(k, ...key(j), ...key(j + 1), 70) : key(j); o = mix(POSE.cheer, POSE.leap, Math.sin(k * Math.PI)); face = 'open'; sp = land(s, a, .16); const q = pr(s, 5.45, 6); if (q) { [x, y] = arc(q, ...key(3), V ? 278 : 887, H + (V ? 491 : 136), 200); sm = lerp(kz, V ? 1.15 : 1.02, q); o = POSE.leap; rot = -360 * io(q); } }
+  const fly = s > 5.4 ? ['apple', 'banana', 'popcorn'].map((n, i) => { const q = pr(s, 5.4 + i * .06, 6), [a, b] = arc(q, V ? 250 + i * 200 : X(i), cyc, (V ? 420 : 912) - 90 + i * 90, H - 60, 220); return p(n, a, b, 120, q * 300, pop(s, 5.4 + i * .06, .3)); }).join('') : '';
+  return rect(0, 0, W, H, Y) + `<g transform="translate(${W / 2 - ccx * cz} ${H / 2 - ccy * cz}) scale(${cz})">` + cards + (flash ? ring(s, 1, X(0), cyc, 330, '#fff', 40, .4) : '') + (V ? '' : title('d', 'Every way to log a meal.', 800, 850, 54, s, 4.1)) + (V ? title('b', ['A plate, a package, a menu', 'Matched to the real product', 'In plain words'][s < 1.9 ? 0 : s < 3.9 ? 1 : 2], 450, 1290, 46, s, s < 1.9 ? .3 : s < 3.9 ? 2 : 4) : '') + fly + M(t, {x, y, s: sm, rot, face, flip, hold, ...o, ...sp}) + '</g>';
+}
+
+/* 5 · 18-24 s · the stomach fills */
+const STOM = 'M78 12 L78 50 C78 84 64 104 38 108 L16 108 L16 138 L34 138 C48 138 56 150 66 164 C80 184 108 192 136 180 C170 166 186 128 182 92 C178 56 160 34 136 34 C118 34 104 42 98 54 L98 12 Z';
+const LEVEL = [185.5,177,172,168,164,160.5,157,154,151,148,145,142.5,139.5,137,135,133,131,129,126.5,124.5,122.5,120.5,118.5,116.5,114.5,112,110,108,105.5,103,100.5,97.5,95,92,89,86,83,79.5,76.5,73,70,66.5,63,59.5,55.5,52,48,44,39,29,12];
+const lvl = f => { if (f <= 0) return 200; const x = Math.min(1, f) * 50, i = Math.min(49, Math.floor(x)); return LEVEL[i] + (LEVEL[i + 1] - LEVEL[i]) * (x - i); };
+const swave = (y, t, ph, col) => { let d = `M0 230 L0 ${y}`; for (let x = 0; x <= 210; x += 6) d += ` L${x} ${y + 2.1 * Math.sin((x + t * 26 + ph) / 6.4)}`; return `<path d="${d} L210 230 Z" fill="${col}"/>`; };
+function s5(s, t, V, W, H, persist = true){
+  const k = V ? 3.1 : 3.72, ox = V ? 5 : 560, oy = V ? 500 : 132, f1 = .153 * E(s, .35, 1.6), f2 = .262 * E(s, 2.1, 3.6), f3 = .153 * E(s, 4.1, 5.1), F = f1 + f2 + f3, gulp = [0, 1, 2, 3, 4].reduce((a, i) => a + (s > .5 + i && s < .9 + i ? Math.sin((s - .5 - i) / .4 * Math.PI) : 0), 0);
+  const joy = s > 5, mouth = joy ? 'M130 70 q10 12 20 0 z' : F > .04 ? 'M132 71 q8 7 16 0' : 'M134 74 q6 -4 12 0', bl = t % 3.1 > 2.98;
+  const lab = (a, py, px, ly, name, val, col) => { const q = out(pr(s, a, a + .35)); return q ? `<path d="M${px} ${py} L${lerp(px, 196, q)} ${lerp(py, ly - 4, q)} H${lerp(px, 203, q)}" fill="none" ${I} stroke-width="1.6"/><circle cx="${px}" cy="${py}" r="3.2" fill="${K}"/>` + g(211, ly - 8, pop(s, a + .2, .4), 0, circ(0, 0, 5, col, `${I} stroke-width="1.5"`)) + `<g opacity="${pr(s, a + .25, a + .4)}">${T('hd', name, 220, ly - 4, 10, K, 'start')}${T('hd', num(val) + ' g', 220, ly + 9, 13, K, 'start')}</g>` : ''; };
+  const body = `<g transform="translate(${ox} ${oy}) translate(${100 * k} ${190 * k}) scale(${1 + .02 * gulp} ${1 - .02 * gulp}) translate(${-100 * k} ${-190 * k}) scale(${k})"><path d="${STOM}" transform="translate(1.5 2.5)" fill="none" stroke="${K}" stroke-opacity=".18" stroke-width="11" stroke-linejoin="round"/><path d="${STOM}" fill="${C}" stroke="${C}" stroke-width="11" stroke-linejoin="round"/><clipPath id="stc"><path d="${STOM}"/></clipPath><g clip-path="url(#stc)">${f3 ? swave(lvl(F), t, 9, B) : ''}${f2 ? swave(lvl(f1 + f2), t * .8, 30, Y) : ''}${f1 ? swave(lvl(f1), t * 1.2, 60, R) : ''}</g><path d="M173 106 C173 124 167 141 157 153" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/><path d="${STOM}" fill="none" ${I} stroke-width="4"/>
+    <ellipse cx="121" cy="69" rx="6" ry="4" fill="#FF8FA3" opacity=".7"/><ellipse cx="159" cy="69" rx="6" ry="4" fill="#FF8FA3" opacity=".7"/>${bl ? '<path d="M125 59h8M147 59h8" class="mo"/>' : `<circle cx="129" cy="59" r="4.2" fill="${K}"/><circle cx="151" cy="59" r="4.2" fill="${K}"/><circle cx="130.4" cy="57.6" r="1.4" fill="#fff"/><circle cx="152.4" cy="57.6" r="1.4" fill="#fff"/>`}<path d="${mouth}" fill="${joy ? '#C2283C' : 'none'}" ${I} stroke-width="3.4"/>
+    ${s > 3.2 ? T('hd', 'Carbs 157 g', 116, 134, 11.5, K, 'middle', `opacity="${pr(s, 3.2, 3.5)}"`) : ''}${lab(1.4, 162, 146, 156, 'Protein', 92 * E(s, .35, 1.7), R)}${lab(4.8, 112, 166, 112, 'Fat', 41 * E(s, 4.1, 5.1), B)}</g>`;
+  const pipe = [ox + 88 * k, oy + 12 * k], ms = V ? 1.15 : 1.02, FOODS = ['apple', 'banana', 'popcorn', 'pretzel', 'candy', 'chip', 'banana', 'apple', 'bottle', 'chip'].map(n => n === 'pretzel' ? 'apple' : n);
+  const foods = FOODS.map((n, i) => { const a = i * .5 + .05, q = pr(s, a, a + .5); if (q <= 0 || q >= 1) return ''; const side = i % 2 ? 1 : -1, [x, y] = arc(q, pipe[0] + side * (V ? 330 : 360), pipe[1] + 40, pipe[0], pipe[1] + 10, V ? 90 : 150); return p(n, x, y, 92, q * 260 * side, 1 - .45 * inn(q)); }).join('');
+  const kcal = 2400 - 1335 * F / .568, nx = V ? 600 : 270, ny = V ? 310 : 330;
+  let x = pipe[0], y = pipe[1] - 40 * ms, o, rot = 0, face = 'open', flip = false, strip = '', sp = {};
+  const LB = [ox + 232 * k, oy + 150 * k];
+  if (s < 5) { const h = Math.abs(Math.sin(s * Math.PI * 2)); y -= 34 * h; o = mix(POSE.sit, POSE.leap, h); sp = {sy: 1 - .12 * (1 - h), sx: 1 + .12 * (1 - h)}; }
+  else if (s < 5.45) { const q = pr(s, 5, 5.42); [x, y] = arc(q, x, y, LB[0], LB[1] - 20, 130); o = POSE.leap; rot = 360 * io(q); }
+  else { const q = inn(pr(s, 5.45, 6)); x = LB[0] + q * (V ? 500 : 700); y = LB[1] - 20; const r = {...run(s * 3.4), dy: 0}; o = {...r, aL: [-50, -8, 0]}; rot = 14; }
+  if (s > 5.42) strip = rect(LB[0] - 60, LB[1] - 38, x - LB[0] + 20, 56, '#fff', 4, `${I} stroke-width="5"`) + T('d', 'Protein 92 g', LB[0] - 40, LB[1] + 2, 30, K, 'start');
+  return rect(0, 0, W, H, '#fff') + body + foods + `<g>${T('hd', num(kcal), nx, ny, 150)}${T('b', 'kcal left', nx, ny + (V ? 68 : 60), V ? 50 : 46, '#55625A')}</g>`
+    + (V ? title('d', 'See what', 450, 1240, 88, s, 1) + title('d', 'fills you up.', 450, 1335, 88, s, 1.12) : title('d', 'See what', 270, 560, 62, s, 1) + title('d', 'fills you up.', 270, 632, 62, s, 1.12)) + strip + (persist ? M(t, {x, y, s: ms, rot, face, flip, ...o, ...sp}) : '');
+}
+
+/* 6 · 24-28 s · down to the vitamins */
+const NUT = [['Protein', '92 g'], ['Carbs', '157 g'], ['Fat', '41 g'], ['Saturated fat', '9 g'], ['Fiber', '18 g'], ['Sugar', '46 g'], ['Cholesterol', '178 mg'], ['Sodium', '1,240 mg'], ['Potassium', '2,610 mg'], ['Calcium', '480 mg'], ['Iron', '9 mg'], ['Magnesium', '290 mg'], ['Zinc', '8 mg'], ['Vitamin A', '410 mcg'], ['Vitamin C', '61 mg'], ['Vitamin D', '4 mcg'], ['Vitamin B12', '2.1 mcg'], ['Folate', '265 mcg']];
+function s6(s, t, V, W, H, persist = true){
+  const X6 = V ? [324, 945] : [523, 662], cx = V ? 450 : 840, ry = V ? 1010 : 720, pw = V ? 600 : 500, rh = V ? 66 : 56, ms = V ? 1.75 : 1.5, len = 230 + NUT.length * rh, sc = kf(s, [[0, 120], [3.25, len, x => x < .5 ? 1.55 * x * (1 - .35 * x) / 1.2 : lerp(.533, 1, (x - .5) * 2)]]), end = s > 3.25, top = ry - sc;
+  const rows = NUT.map(([a, b], i) => { const y = top + 238 + i * rh; if (y < -80 || y > ry + 40) return ''; const age = (ry - y) / 260, hot = cl(1 - age); return (hot > 0 ? rect(-pw / 2 + 16, y - rh * .74, pw - 32, rh * .98, Y, 8, `opacity="${hot * .9}"`) : '') + T('b', a, -pw / 2 + 30, y, V ? 40 : 35, K, 'start') + T('b', b, pw / 2 - 30, y, V ? 40 : 35, K, 'end') + rect(-pw / 2 + 30, y + 14, pw - 60, 2.5, K); }).join('');
+  const roll = sc * .9, rr = end ? lerp(52, 0, E(s, 3.25, 3.5)) : lerp(74, 50, pr(s, 0, 3.25)), spin = -s * 9;
+  const paper = `<g transform="translate(${cx} 0) rotate(-5 0 ${ry})">${rect(-pw / 2, top, pw, sc, '#fff', 0, `${I} stroke-width="5"`)}<clipPath id="pp"><rect x="${-pw / 2}" y="-200" width="${pw}" height="${ry + 200}"/></clipPath><g clip-path="url(#pp)">${T('d', 'Nutrition Facts', 0, top + 66, pw * .105)}${rect(-pw / 2 + 30, top + 84, pw - 60, 14, K)}${T('d', 'Calories', -pw / 2 + 30, top + 156, pw * .086, K, 'start')}${T('d', '1,335', pw / 2 - 30, top + 156, pw * .1, K, 'end')}${rect(-pw / 2 + 30, top + 176, pw - 60, 8, K)}${rows}</g>
+    ${rr > 1 ? rect(-pw / 2 - 24, ry - rr, pw + 48, rr * 2, '#F1F1EA', rr, `${I} stroke-width="5"`) + [0, 1, 2].map(i => { const a = ((spin * .12 + i / 3) % 1 + 1) % 1, yy = ry - rr * Math.cos(a * Math.PI); return `<path d="M${-pw / 2 + 24} ${yy} H${pw / 2 - 40}" stroke="${K}" stroke-width="3" opacity="${.25 * Math.sin(a * Math.PI)}"/>`; }).join('') + `<ellipse cx="${pw / 2 + 6}" cy="${ry}" rx="${rr * .42}" ry="${rr * .92}" fill="#fff" ${I} stroke-width="5"/><g transform="translate(${pw / 2 + 6} ${ry}) scale(.42 1) rotate(${spin * 40})"><path d="M0 0 C${rr * .3} ${-rr * .3} ${rr * .5} ${rr * .2} ${rr * .1} ${rr * .5}" fill="none" ${I} stroke-width="4"/></g>` : ''}</g>`;
+  let sm = ms, x = cx - 10, gy = ry - rr + 6, o, face = 'open', look = [2, 1], rot = 6, sp = {}, dy = 0;
+  if (s < .4) { const q = pr(s, 0, .4); sm = lerp(V ? 1.15 : 1.02, ms, q); x = lerp(X6[0], cx - 10, q); gy = lerp(X6[1] + 55 * sm, gy, q) - 150 * Math.sin(q * Math.PI); }
+  const pull = E(s, 0, .28, x => x), reel = s < .28 && persist ? rect(lerp(X6[0] - 780, X6[0] - 20, pull), X6[1] - 18, lerp(800, 40, pull), 56, '#fff', 4, `${I} stroke-width="5"`) : '';
+  const r = run(s * 3.7); o = r; dy = r.dy * (s < .4 ? pr(s, 0, .4) : 1);
+  if (s > 3.3) { gy = ry - 46; if (s > 3.5) { face = 'wow'; look = [0, 4]; o = {...POSE.leap}; rot = 0; dy = 0; } }
+  const tt = V ? title('d', 'Right down to', 450, 1215, 80, s, .5) + title('d', 'the vitamins.', 450, 1305, 80, s, .62) : title('d', 'Right down', 275, 420, 64, s, .5) + title('d', 'to the vitamins.', 275, 490, 50, s, .62);
+  return rect(0, 0, W, H, P) + paper + tt + reel + (persist ? M(t, {x, gy, s: sm, dy, face, look, ...o, rot, ...sp}) : '');
+}
+
+/* 7 · 28-32 s · the splash */
+const GL = 'M38 24 L55 176 Q56 187 68 187 L140 187 Q152 187 153 176 L170 24 Z';
+function s7(s, t, V, W, H, persist = true){
+  const k = V ? 4.1 : 3.4, ox = V ? 450 - 104 * k : 850 - 104 * k, oy = V ? 330 : 150, slow = t * .5, f = (.193 * E(s, .5, 1.1, back) + .241 * E(s, 1.5, 2.1, back) + .193 * E(s, 2.35, 2.95, back)), gx = ox + 104 * k, ly = q => 187 - 163 * q * .985, oz = 16 * E(s, .5, 1) + 20 * E(s, 1.5, 2) + 16 * E(s, 2.35, 2.85), fl = E(s, 3.25, 3.97, x => x * x * (1.6 - .6 * x)), surfG = oy + ly(f) * k, fy = lerp(H + 40, -60, fl);
+  const bands = (a, c, ph) => { let d = `M0 230 L0 ${a}`; for (let x = 0; x <= 210; x += 6) d += ` L${x} ${a + 2.6 * Math.sin((x + slow * 40 + ph) / 8)}`; return `<path d="${d} L210 230Z" fill="${c}"/>`; }, fa = [.193 * E(s, .5, 1.1, back), .434 * E(s, 1.5, 2.1), .627 * E(s, 2.35, 2.95)];
+  const ms = V ? 1.55 : 1.4; let x = gx, y, o, rot = 0, face = 'wow', sp = {};
+  if (s < .5) { const q = pr(s, 0, .5); y = lerp(110, surfG - 40, q * q); o = POSE.tuck; rot = 200 * q - 200; }
+  else { const bob = 7 * Math.sin(s * 4), dive = 14 * Math.sin(pr(s, .5, .95) * Math.PI); y = fl > 0 ? Math.max(200, Math.min(surfG + 10 + bob, fy + 6 + bob)) : surfG - (s < .9 ? 40 * (1 - pr(s, .5, .9)) : 0) + 10 * pr(s, .5, .9) + bob + dive; o = mix(POSE.tuck, POSE.cheer, E(s, .9, 1.2)); face = s > .95 ? 'open' : 'wow'; rot = 5 * Math.sin(s * 3); if (fl > 0) { x = lerp(gx, V ? 450 : 420, fl); } }
+  const lab = (i, yy, a, b) => { const q = pr(s, a, a + .3); return q ? T('hd', b, 104, yy, 9.5, K, 'middle', `opacity="${q}"`) : ''; };
+  const glass = `<g transform="translate(${ox} ${oy}) scale(${k})"><path d="M186 2 L148 60" stroke="${R}" stroke-width="7" stroke-linecap="round" fill="none"/><path d="${GL}" transform="translate(1.5 2.5)" fill="none" stroke="${K}" stroke-opacity=".16" stroke-width="11" stroke-linejoin="round"/><path d="${GL}" fill="${C}" stroke="${C}" stroke-width="11" stroke-linejoin="round"/></g>`;
+  const water = `<g transform="translate(${ox} ${oy}) scale(${k})"><clipPath id="glc"><path d="${GL}"/></clipPath><g clip-path="url(#glc)">${fa[2] ? bands(ly(Math.max(fa[2], fa[1])), B, 20) : ''}${fa[1] ? bands(ly(Math.max(fa[1], fa[0])), B2, 0) : ''}${fa[0] ? bands(ly(fa[0]), B, 40) : ''}</g>${lab(0, ly(.08), 1.0, '16 oz · 8 AM')}${lab(1, ly(.31), 2.0, '20 oz · 11 AM')}${lab(2, ly(.53), 2.8, '16 oz · 2 PM')}<path d="M54 44 L64 138" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6"/><path d="${GL}" fill="none" ${I} stroke-width="4"/></g>`;
+  const drops = Array.from({length: 16}, (_, i) => { const u = (s - .5) * .62; if (u <= 0 || u > 1.1) return ''; const a = -Math.PI * (.16 + .68 * rnd(i + 5)), v = 620 + 420 * rnd(i + 30), X = gx + Math.cos(a) * v * u * .85, Yy = surfG - 200 + Math.sin(a) * v * u + 1000 * u * u; return p('drop', X, Yy, 46 + 40 * rnd(i + 70), Math.cos(a) * 40, 1 - pr(u, .8, 1.1)); }).join('');
+  const mk = persist ? `<clipPath id="ab"><rect width="${W}" height="${fl > 0 ? H : oy + 184 * k}"/></clipPath><g clip-path="url(#ab)">${M(t, {x, y, s: ms, rot, face, ...o, ...sp})}</g>` : '', over = fl > 0;
+  return rect(0, 0, W, H, '#D9F0FF') + glass + (over ? '' : mk) + water + drops
+    + (V ? title('d', 'Water counts too.', 450, 250, 76, s, .9) + `<g opacity="${pr(s, 1, 1.3)}">${T('hd', `${Math.round(oz)} / 83 oz`, 450, 1255, 120, '#0B63B0')}</g>` : title('d', 'Water', 300, 360, 78, s, .9) + title('d', 'counts too.', 300, 440, 78, s, 1) + `<g opacity="${pr(s, 1.1, 1.4)}">${T('hd', `${Math.round(oz)} / 83 oz`, 300, 540, 80, '#0B63B0')}</g>`)
+    + (over ? wave(fy + 40, W, H, t, 18, 260) + mk : '');
+}
+
+/* 8 · 32-38 s · kitchen to diner */
+const pot = put(potSVG(), -260, -156, 520, 312), diner = put(venueSVG('Diner'), -265, -194, 530, 388);
+const pick = (x, y, s, r, a, b, col) => g(x, y, s, r, card(-130, -44, 260, 88, '#fff', 20) + circ(-100, 0, 13, col, `${I} stroke-width="3"`) + T('b', a, -76, -6, 25, K, 'start') + T('hd', b, -76, 27, 25, G, 'start'));
+const S9IN = V => V ? [300, 420] : [420, 250];
+function s8(s, t, V, W, H){
+  const gy = 700, z = V ? 1.38 : 1.1, cam = kf(s, [[1.9, 0], [2.5, 1], [3.85, 1], [4.45, 2]]), cX = V ? [250, 790, 1310] : [670, 800, 930], camX = cam < 1 ? lerp(cX[0], cX[1], cam) : lerp(cX[1], cX[2], cam - 1), gY = V ? 1190 : 690;
+  const door = back(pr(s, .55, .85)) * (1 - E(s, 2, 2.4)), dx = 300 * (1 - .82 * door), cnt = 412 * E(s, 2.75, 3.4, out), lid = land(s, 2.5, .2);
+  const inside = rect(70, 190, 300, 520, '#DDF1FA', 34, `${I} stroke-width="5"`) + `<path d="M74 350H366M74 520H366" ${I} stroke-width="4"/>` + p('bottle', 185, 290, 90) + p('apple', 300, 295, 86) + p('banana', 185, 450, 90) + p('candy', 300, 455, 80) + p('popcorn', 185, 620, 90) + p('apple', 300, 620, 84);
+  const doorG = `<g transform="translate(70 0) scale(${dx / 300} 1)">${rect(0, 190, 300, 520, '#fff', 34, `${I} stroke-width="5"`)}<path d="M0 370H300M262 260v60M262 420v110" ${I} stroke-width="6" fill="none"/>${T('d', 'Pantry', 140, 640, 46)}</g>`;
+  const tray = s < 2.5 ? [] : ['apple', 'banana', 'candy', 'apple', 'banana'].map((n, i) => { const a = 2.5 + i * .16, q = pr(s, a, a + .5); if (q <= 0 || q >= 1) return ''; const [x, y] = arc(q, 790 + (i % 2 ? 60 : -60), 250, 790 + (i - 2) * 40, 470, 170); return p(n, x, y, 82, q * 360); });
+  const ms = 1.32, F0 = [455, gy - 55 * ms], PT = [790, 398 - 55 * ms], DN = [1325, 330 - 55 * ms]; let x, y, o, face = 'open', rot = 0, flip = false, sp = {};
+  if (s < .5) { const q = pr(s, 0, .5); const sx0 = V ? camX : camX - 380 / z, sy0 = gy + (200 - gY) / z; [x, y] = [lerp(sx0, F0[0], q), lerp(sy0, F0[1], inn(q))]; o = POSE.leap; }
+  else if (s < 1.95) { [x, y] = F0; const h = Math.abs(Math.sin((s - .5) * Math.PI * 2)); flip = true; o = s < .95 ? POSE.point : mix(POSE.cheer, POSE.leap, h * .4); if (s > .95) y -= 26 * h; sp = land(s, .5); }
+  else if (s < 2.5) { const q = pr(s, 1.95, 2.5); [x, y] = arc(q, ...F0, ...PT, 210); o = POSE.leap; rot = 360 * io(q); }
+  else if (s < 3.85) { const h = Math.abs(Math.sin((s - 2.5) * Math.PI * 2)); [x, y] = PT; y -= 60 * h; o = mix(POSE.cheer, POSE.leap, h); }
+  else if (s < 4.45) { const q = pr(s, 3.85, 4.45); [x, y] = arc(q, ...PT, ...DN, 190); o = POSE.leap; rot = 360 * io(q); }
+  else { [x, y] = DN; o = mix(POSE.cheer, POSE.point, E(s, 5, 5.3)); sp = land(s, 4.45); y -= 22 * Math.abs(Math.sin((s - 4.5) * Math.PI * 2)); }
+  const idea = pop(s, 1, .45) * (1 - E(s, 2.1, 2.35)), ix = V ? 250 : 640, iy = V ? 795 : 330;
+  const world = rect(-1400, gy, 4400, 1200, '#3F9A62') + inside + doorG + (idea > 0 ? g(ix, iy, idea, 0, card(-165, -62, 330, 124, '#fff', 26) + T('d', 'Meal idea', -140, -18, 26, G, 'start') + T('b', 'Chicken and rice, 640 kcal', -140, 24, 24, K, 'start')) : '')
+    + rect(620, 700, 340, 66, C, 14, `${I} stroke-width="5"`) + T('hd', `${Math.round(cnt)} g`, 790, 747, 46) + tray.join('') + gxy(790, 700, lid.sx, lid.sy, 0, g(0, -144, 1, 0, pot)) + gxy(1325, 700, 1 + .04 * (land(s, 4.45, .5).sx - 1), 1, 0, g(0, -182, 1, 0, diner)) + '';
+  const cam8 = b => `<g transform="translate(${W / 2 - camX * z} ${gY - gy * z}) scale(${z})">${b}</g>`, [qx, qy] = S9IN(V), jq = pr(s, 5.45, 6); if (jq) { [x, y] = arc(io(jq), ...DN, camX + (qx - W / 2) / z, gy + (qy - gY) / z, 60); o = POSE.leap; rot = -360 * io(jq); }
+  const pk = (s > 4.5 ? pick(V ? 1140 : 1150, V ? 235 : 200, pop(s, 4.55, .4), -4, 'Grilled wrap', '440 kcal', L) + pick(V ? 1492 : 1500, V ? 200 : 170, pop(s, 4.8, .4), 4, 'Chili bowl', '330 kcal', O) + pick(V ? 1310 : 1180, V ? 800 : 320, pop(s, 5.05, .4), V ? 2 : 3, 'Side salad', '120 kcal', Y) : ''), mk = cam8(M(t, {x, y, s: ms, rot, face, flip, ...o, ...sp}) + (s <= 5.4 ? pk : ''));
+  const ti = [['Meal ideas from', 'what you have.', .7, 1.85], ['Weigh the pot.', 'Log your bowl.', 2.4, 3.8], ['Eating out? Picks', 'that fit your day.', 4.4, 5.3]].map(([a, b, on, off]) => V ? title('d', a, 450, 235, 82, s, on, {off, max: 800}) + title('d', b, 450, 325, 82, s, on + .1, {off, max: 800}) : title('d', a + ' ' + b, 800, 852, 58, s, on, {off, fill: '#fff'})).join('');
+  const dr = E(s, 0, .75, x => x * x), st = Array.from({length: 7}, (_, i) => { const q = E(s, 5.4 + i * .035, 5.78 + i * .035, inn); return q ? rect(i * W / 7 - 1, H - H * q, W / 7 + 2, H + 5, i % 2 ? L : '#5CC27B') : ''; }).join('');
+  return rect(0, 0, W, H, '#BDEBCB') + cam8(world + (s > 5.4 ? pk : '')) + (s > .8 && s <= 5.4 ? mk : '') + ti + (s < .8 ? wave(lerp(-20, H + 60, dr), W, H, t, 18, 260) + mk : '') + st + (s > 5.4 ? mk : '');
+}
+
+/* 9 · 38-42 s · your week */
+const HT = [.42, .56, .5, .71, .83, .77, 1];
+const HOLD = (V, W) => [W / 2, V ? 880 : 640, V ? 2.1 : 2.05];
+function s9(s, t, V, W, H){
+  const cw = V ? 114 : 134, x0 = V ? 50 : 80, base = V ? 1190 : 800, hh = V ? 395 : 490, bw = cw - 20, fall = E(s, 3.4, 3.85, inn) * H, [hx, hy, hs] = HOLD(V, W), barY = hy - 146 * hs, goalY = base - hh * .97;
+  const bx = i => x0 + i * cw + bw / 2, bt = i => base - hh * HT[i];
+  const bars = HT.map((h, i) => { const k = E(s, i * .25 - .02, i * .25 + .3, back), H0 = H + 10; return rect(lerp(i * W / 7 - 1, x0 + i * cw, cl(k)), lerp(-5, bt(i), k) + fall, lerp(W / 7 + 2, bw, cl(k)), lerp(H0, hh * h, k), i === 6 && k > .5 ? G : i % 2 || k > .5 ? L : '#5CC27B', 16 * cl(k)) + (k > .9 ? T('d', 'MTWTFSS'[i], bx(i), base + 52 + fall, 36) : ''); }).join('');
+  const ln = E(s, 1.6, 2.1), mo = E(s, 3.35, 3.95), ly = lerp(goalY, barY, mo), lx0 = lerp(x0 - 20, hx - (V ? 315 : 440), mo), lx1 = lerp(x0 + cw * 7, hx + (V ? 315 : 440), mo);
+  const line = `<path d="M${lx0} ${ly} H${lerp(lx0, lx1, ln)}" ${I} stroke-width="${lerp(5, 20, mo)}" stroke-dasharray="${mo > .3 ? 'none' : '4 16'}" fill="none"/>`;
+  const ms = V ? 1.1 : 1.3; let x, y, o, face = 'open', rot = 0, scl = ms, sp = {};
+  if (s < 1.3) { const q = pr(s, 0, .5), h = s > .5 && s < 1.3 ? Math.abs(Math.sin((s - .5) / .4 * Math.PI)) : 0; [x, y] = arc(q, ...S9IN(V), bx(0), bt(0) - 55 * ms, 60); y -= 40 * h; o = mix(POSE.cheer, POSE.leap, q < 1 ? 1 : h); sp = land(s, .5, .18); }
+  else if (s < 3.05) { const st = Math.min(6, (s - 1.3) / .28), i = Math.floor(st), f = st - i, j = Math.min(6, i + 1); [x, y] = i < 6 ? arc(f, bx(i), bt(i) - 55 * ms, bx(j), bt(j) - 55 * ms, 46) : [bx(6), bt(6) - 55 * ms]; o = i < 6 ? run(s * 3.6) : POSE.cheer; rot = i < 6 ? 8 : 0; if (i < 6) o = {...o, dy: 0}; sp = i === 6 ? land(s, 2.98) : {}; }
+  else if (s < 3.4) { [x, y] = [bx(6), bt(6) - 55 * ms]; y -= 40 * Math.abs(Math.sin((s - 3.05) / .35 * Math.PI)); o = POSE.cheer; }
+  else { const q = pr(s, 3.4, 3.95); [x, y] = arc(io(q), bx(6), bt(6) - 55 * ms, hx, hy, 120); scl = lerp(ms, hs, io(q)); o = mix(POSE.cheer, {aL: [-64, -146, -14], aR: [64, -146, 14], lL: [-26, 48, -4], lR: [26, 48, 4]}, io(q)); }
+  const rc = pop(s, 2.3, .55), rx = V ? 50 : 1110, ryy = V ? 390 : 270, rw = V ? 800 : 420, rh = V ? 200 : 520, off = (1 - rc) * 700, days = Math.round(lerp(3, 7, E(s, 2.4, 2.9))), hp = Math.round(lerp(2, 5, E(s, 2.7, 3.2)));
+  const recap = rc ? `<g transform="translate(${off} ${fall})">${card(rx, ryy, rw, rh, '#1F5C3B', 40)}${V ? T('hd', `${days} days`, 110, 490, 76, '#fff', 'start') + T('b', 'logged', 112, 545, 38, '#CFE9D8', 'start') + T('hd', `${hp} of 7`, 460, 490, 76, '#fff', 'start') + T('b', 'hit protein', 462, 545, 38, '#CFE9D8', 'start') + p('trophy', 780, 490, 100, 0, pop(s, 3, .4)) : T('d', 'Weekly recap', 1155, 345, 38, '#9FDDB3', 'start') + T('hd', `${days} days`, 1155, 465, 92, '#fff', 'start') + T('b', 'logged', 1157, 515, 38, '#CFE9D8', 'start') + T('hd', `${hp} of 7`, 1155, 640, 92, '#fff', 'start') + T('b', 'hit protein', 1157, 690, 38, '#CFE9D8', 'start') + p('trophy', 1450, 700, 120, 0, pop(s, 3, .4))}</g>` : '';
+  const oc = E(s, 3.5, 3.97, inn) * Math.hypot(W, H);
+  return rect(0, 0, W, H, '#fff') + bars + recap + (V ? title('d', 'Your week,', 450, 235, 88, s, 1.5, {off: 3.35}) + title('d', 'at a glance.', 450, 330, 88, s, 1.6, {off: 3.35}) : title('d', 'Your week, at a glance.', 80, 120, 56, s, 1.6, {a: 'start', off: 3.35})) + (oc ? circ(hx, hy - 100, oc, O) : '') + (ln ? line : '') + M(t, {x, y, s: scl, rot, face, ...o, ...sp});
+}
+
+/* 10 · 42-46 s · goals and sport */
+function s10(s, t, V, W, H){
+  const [hx, hy, hs] = HOLD(V, W), up = kf(s, [[.02, 1], [.28, 0, out], [.5, 1, back], [1.0, 1], [1.3, 0, out], [1.5, 1, back]]), kick = [0, .25, 1, 1.25, 2, 2.25, 3, 3.25].reduce((a, q) => a + (s > q ? Math.exp(-(s - q) * 16) : 0), 0) * (s < 3.4 ? 1 : 0), sh = kick * 7 * Math.sin(s * 90), dead = pr(s, 3.42, 3.95), fall = inn(dead) * (H + 700), hand = lerp(-74, -146, up), by = hy + hand * hs, hw = V ? 315 : 440;
+  const pk = pop(s, .5, .45), cardW = V ? 210 : 240, plates = [[-1, R, 'Protein', Math.round(165 * E(s, .5, 1.2)) + ' g'], [1, B, 'Water', Math.round(83 * E(s, .5, 1.2)) + ' oz']].map(([d, c, a, b]) => g(hx + d * hw, by, lerp(.55, 1, pk), 0, card(-cardW / 2, -125, cardW, 250, c, 40) + T('b', a, 0, -30, 40) + T('hd', b, 0, 52, V ? 62 : 70))).join('');
+  const kc = pop(s, 1.5, .45), kcal = kc ? g(hx, by - 100, kc, 0, card(-190, -70, 380, 140, '#fff', 30) + T('hd', num(2400 * E(s, 1.5, 2.1)), -45, 26, 80) + T('b', 'kcal', 130, 24, 38)) : '';
+  const ic = [['medal', -1.35, -.1, 1], ['shoe', -.82, .32, 1.25], ['whistle', .82, .32, 2], ['trophy', 1.35, -.1, 2.25]].map(([n, x, y, a]) => { const u = pop(s, a, .35); return u ? p(n, hx + x * (V ? 270 : 440), hy + (V ? 10 : 30) + y * 160, 150, (1 - u) * 60, u) : ''; }).join('');
+  const drop = `<g transform="translate(${sh} ${Math.abs(sh) + fall}) rotate(${dead * 9} ${hx} ${H})">${rect(-400, -400, W + 800, H + 900, O)}${ic}<path d="M${hx - hw} ${by} H${hx + hw}" ${I} stroke-width="20"/>${plates}${kcal}${V ? title('d', 'Goals built', 450, 270, 82, s, .1) + title('d', 'from your stats.', 450, 358, 82, s, .2) + title('d', 'Sport tools when', 450, 1190, 74, s, 2) + title('d', 'you want them.', 450, 1272, 74, s, 2.1) : title('d', 'Goals built from your stats.', 800, 112, 62, s, .1) + title('d', 'Sport tools when you want them.', 800, 858, 54, s, 2)}</g>`;
+  const legs = {lL: [lerp(-34, -28, up), lerp(40, 48, up), lerp(16, 2, up)], lR: [lerp(34, 28, up), lerp(40, 48, up), lerp(-16, -2, up)]}; let o = {aL: [-64, hand, lerp(20, -14, up)], aR: [64, hand, lerp(-20, 14, up)], ...legs}, x = hx, y = hy + (1 - up) * 8, face = up > .8 ? 'open' : 'happy', scl = hs;
+  const e = E(s, 3.4, 4); if (e) { o = mix(o, POSE.stand, E(s, 3.4, 3.6)); const EX = V ? 730 : 1190, EG = V ? 1150 : 760, es = V ? 1.7 : 1.9; [x, y] = arc(e, hx, hy, EX, EG - 55 * es, 130); scl = lerp(hs, es, e); face = 'wow'; }
+  return rect(0, 0, W, H, C) + rect(0, V ? 1150 : 760, W, H, '#F0E4C4') + drop + M(t, {x: x + (dead ? 0 : sh), y, s: scl, face, ...o});
+}
+
+/* 11 · 46-52 s · the price, flipped */
+const stamp = (s, at, tx, x, y, r, c, fs = 40) => { const u = s - at; if (u < 0) return ''; const k = u < .1 ? lerp(2.1, .93, u / .1) : lerp(.93, 1, cl((u - .1) / .1)), w = tx.length * fs * .66 + 64; return g(x, y, k, r, rect(-w / 2, -46, w, 92, c, 22, `${I} stroke-width="5"`) + T('d', tx, 0, fs * .36, fs), pr(u, 0, .05)); };
+const COIN = (V, W) => [W / 2, V ? 440 : 240, V ? 520 : 340];
+const BITE12 = (V, W) => { const [cx, cy, cw] = COIN(V, W); return [cx + cw * .42 + (V ? 60 : 62), cy - cw * .1 + 20]; };
+function s11(s, t, V, W, H){
+  const gy = V ? 1150 : 760, px = W / 2, sc = V ? .9 : .9, y0 = V ? 130 : -10, dropY = -900 * (1 - pop(s, .02, .55)), fk = E(s, .92, 1.36), sxf = Math.cos(fk * Math.PI), [cx, cy, cw] = COIN(V, W), end = E(s, 5.2, 5.75), ms = V ? 1.7 : 1.9, gX = V ? 730 : 1190, near = px + 190 * sc + 40;
+  const ang = (s > 1 ? 7 * Math.exp(-(s - 1) * 2.4) * Math.sin((s - 1) * 9) : 0) + 1.2 * Math.sin(s * 2), midY = y0 - 40 + (110 + 330) * sc;
+  const tg = s < 5.2 ? `<g transform="translate(0 ${dropY})">${tag(px, ang, sc, fk > .5, Math.max(.03, Math.abs(sxf)), y0)}</g>` : g(lerp(px, cx, end), lerp(midY, cy, end), 1, 720 * end, end < .72 ? `<g transform="scale(${lerp(1, .32, end / .72)}) translate(0 ${-330 * sc})">${rect(-190 * sc, 130 * sc, 380 * sc, 480 * sc, L, 30 * end, `${I} stroke-width="7"`)}${T('hd', '$0', 0, 370 * sc, 205 * sc)}</g>` : circ(0, 0, cw * .417, '#fff')) + (s < 5.6 ? `<path d="M${px} -100 V${lerp(150, -120, pr(s, 5.2, 5.5))}" ${I} stroke-width="5"/>` : '');
+  let x = gX, o, face = 'open', rot = 0, flip = false, dy = 0, sp = {};
+  if (s < .7) { o = {...POSE.stand, aL: [-26, -56, 14], aR: [26, -56, -14]}; face = s < .15 ? 'wow' : 'bonk'; if (s > .3) face = 'wow'; sp = land(s, .32, .12); flip = true; }
+  else if (s < 1.05) { const q = E(s, .7, .95); x = lerp(gX, near + (V ? -40 : 0), q); o = q < 1 ? run(s * 3.6) : {...POSE.point, aR: [54, -60, 0]}; flip = true; dy = -30 * Math.sin(pr(s, .9, 1.05) * Math.PI); }
+  else { x = near + (V ? -40 : 0) + (V ? 60 : 130) * E(s, 1.05, 1.4); const h = [1.5, 2, 2.5].reduce((a, q) => a + (s > q - .16 && s < q + .16 ? Math.cos((s - q) / .32 * Math.PI) : 0), 0); dy = -34 * h; flip = s < 1.5; o = mix(POSE.cheer, POSE.leap, h); sp = land(s, 1.4, .15); if (s > 2.9 && s < 5.1) { o = {...POSE.stand, aL: [-52, 14 + 7 * Math.sin(s * 9), 4]}; face = 'happy'; flip = false; } if (s > 5.1) { face = 'wow'; o = POSE.cheer; } }
+  let y; if (s > 5.1) { const q = pr(s, 5.1, 5.8), [ex, ey] = BITE12(V, W); [x, y] = arc(io(q), x, gy - 55 * ms, ex, ey, 60); o = POSE.leap; rot = -360 * io(q); dy = 0; flip = true; }
+  const oc = E(s, 5.5, 5.97, inn) * Math.hypot(W, H), bye = E(s, 5.1, 5.45, inn);
+  const st = V ? stamp(s, 1.5, 'No account', 215, 812, -7, Y, 42) + stamp(s, 2, 'No ads', 190, 930, 5, B, 42) + stamp(s, 2.5, 'Log stays on your phone', 302, 1050, -3, P, 32) : stamp(s, 1.5, 'No account', 300, 240, -8, Y, 44) + stamp(s, 2, 'No ads', 290, 420, 5, B, 44) + stamp(s, 2.5, 'Log stays on your phone', 1290, 250, 5, P, 35);
+  const plus = title('b', PLANS_LINE, W / 2, V ? 1222 : 806, V ? 46 : 38, s, 2.95) + PLANS.map(([n, c], k) => { const u = pop(s, 3 + k * .25, .4), col = [Y, P, L][k]; return !u ? '' : V ? g(155 + k * 295, 1306, u, 0, rect(-134, -58, 268, 116, col, 28, `${I} stroke-width="5"`) + T('d', n, 0, -14, 34) + T('hd', c, 0, 38, 52)) : g(425 + k * 375, 854, u, 0, rect(-177, -32, 354, 64, col, 32, `${I} stroke-width="5"`) + T('d', n, -148, 11, 28, K, 'start') + T('hd', c, 150, 13, 38, K, 'end')); }).join('');
+  const out2 = bye ? `transform="translate(0 ${bye * H})"` : '';
+  return rect(0, 0, W, H, C) + rect(0, gy, W, H, '#F0E4C4') + `<g ${out2}>${st}${plus}</g>` + (oc ? circ(cx, cy, oc, G) : '') + tg + burst(s, 1.14, px, midY, 16, [Y, B, P, '#fff', O], 760, 40, 1300, 15, 1) + M(t, {x, ...(y == null ? {gy} : {y}), s: lerp(ms, V ? 1.75 : 1.5, pr(s, 5.1, 5.8)), dy, face, flip, ...o, rot: rot || o.rot || 0, ...sp});
+}
+
+/* 12 · 52-60 s · the sign-off */
+function s12(s, t, V, W, H){
+  const [cx, cy, cw] = COIN(V, W), wy = V ? 830 : 540, by = V ? 1030 : 725, n = pop(s, 0, .5), beat = s < 4 ? .025 * Math.exp(-((s * 2) % 1) * 5) : 0, bk = back(pr(s, .5, .65));
+  const ICO = V ? [['apple', 150, 230], ['drop', 750, 230], ['popcorn', 95, 440], ['shoe', 808, 440], ['trophy', 140, 640], ['bottle', 765, 640], ['sun', 450, 130], ['banana', 150, 1270]] : [['apple', 170, 150], ['drop', 340, 330], ['popcorn', 150, 500], ['sun', 400, 110], ['shoe', 1400, 140], ['trophy', 1190, 110], ['bottle', 1440, 350], ['banana', 1240, 320]];
+  const icons = ICO.map(([nm, x, y], i) => { const k = E(s, .2 + i * .1, 2.6 + i * .05, out); if (!k) return ''; const a = (1 - k) * 4.2, dx = x - cx, dy = y - cy, r = 1 + (1 - k) * 1.1, X = cx + (dx * Math.cos(a) - dy * Math.sin(a)) * r, Yy = cy + (dx * Math.sin(a) + dy * Math.cos(a)) * r, bob = s < 4 ? 7 * Math.sin(s * Math.PI + i) * cl(4 - s) : 0; return p(nm, X, Yy + bob, V ? 104 : 112, (1 - k) * 260 + (i % 2 ? 6 : -6), .4 + .6 * k); }).join('');
+  const u = pop(s, 2, .5), lx = V ? 450 : 1310, gy = V ? by + 372 : 842, ms = V ? 1.65 : 1.5; let o, face = 'open', flip = false, x = lx, y, dy = 0, rot = 0, sp = {}, hold = '', wink = false;
+  if (s < 1.05) { [x, y] = BITE12(V, W); const c = s > .45 && s < .95 ? Math.sin((s - .45) * 25) : 0; o = {...mix(POSE.leap, POSE.eat, E(s, .1, .4)), sx: 1 - .05 * c, sy: 1 + .05 * c}; face = s > .5 ? 'munch' : 'open'; flip = true; }
+  else if (s < 1.75) { const q = pr(s, 1.05, 1.75); [x, y] = arc(io(q), ...BITE12(V, W), lx, gy - 55 * ms, 90); o = POSE.leap; rot = 360 * io(q); }
+  else if (s < 4) { const h = Math.abs(Math.sin((s - 1.75) * Math.PI * 2)); o = s > 2 && s < 3.2 ? mix({...POSE.point, aL: [-56, V ? -50 : -4, 6], aR: [42, 0, -8]}, POSE.leap, h * .2) : mix(POSE.cheer, POSE.leap, h * .4); dy = -14 * h; sp = land(s, 1.75, .16); }
+  else { const e = E(s, 4.1, 4.4), bite = E(s, 4.72, 4.92), ch = s > 5 && s < 5.9 ? Math.sin((s - 5) * 24) : 0; o = mix(POSE.cheer, {...POSE.stand, aL: [-46, 2, 8], aR: [lerp(48, 24, bite), lerp(-24, -48, bite), -14]}, e); sp = s < 4.4 ? land(s, 4, .2) : {sy: 1 + .02 * ch, sx: 1 - .02 * ch}; face = s < 4.95 ? 'open' : 'munch'; wink = s > 5.2 && s < 5.9; if (s > 5.9) face = 'happy';
+    hold = e > .3 ? `<g transform="translate(${o.aR[0] + 4} ${o.aR[1] - 14}) rotate(200) scale(${e})">${put(pic('banana'), -24, -24, 48, 48)}${s > 5 ? circ(17, 17, 13, 'none') : ''}</g>` : ''; }
+  const quiet = s > 6.2;
+  return rect(0, 0, W, H, G) + icons + g(cx, cy, 1 + beat, 0, mark(0, 0, cw, '#fff', G, [bk, back(pr(s, .6, .75)), back(pr(s, .7, .85))])) + title('d', 'munchmark', cx, wy, V ? 106 : 130, s, 1, {fill: '#fff'}) + title('b', 'Calories without the markup.', cx, wy + (V ? 92 : 78), V ? 54 : 48, s, 1.45, {fill: '#D8F2DF'})
+    + (u ? g(cx, by, u * (1 + beat), 0, rect(-(V ? 330 : 280), -58, V ? 660 : 560, 116, Y, 58) + T('d', SITE, 0, 17, V ? 56 : 48)) : '') + burst(s, 4, cx, cy, 26, [Y, R, B, P, L, '#fff'], V ? 1000 : 950, 60, 1100, 17, 1.5)
+    + M(t, {x, gy, s: ms, dy, rot, face, wink, hold, ...o, ...sp, flip, ...(y == null ? {} : {gy: null, y}), ...(rot ? {rot} : {}), blink: quiet ? t > 59 && t < 59.12 : undefined, tailRot: quiet ? 6 * Math.sin(t * 3) : undefined});
+}
+
+export const CUTS = [0, 4, 8, 12, 18, 24, 28, 32, 38, 42, 46, 52, 60], SC = [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12];
+const mv = (x, y, b) => `<g transform="translate(${x} ${y})">${b}</g>`;
+export function frame(t, V){
+  const W = V ? 900 : 1600, H = V ? 1600 : 900; let i = CUTS.findIndex((c, k) => t >= c && t < CUTS[k + 1]); if (i < 0) i = 11; const s = t - CUTS[i];
+  const base = SC[i](s, t, V, W, H);
+  // the three cuts where the camera itself travels: both worlds are on screen at once
+  if (t > 17.55 && t < 18) { const k = inn(pr(t, 17.55, 18)); return mv(0, (1 - k) * H, s5(0, t, V, W, H, false)) + mv(0, -k * H, base); }
+  if (t > 23.62 && t < 24) { const k = inn(pr(t, 23.62, 24)); return mv((1 - k) * W, 0, s6(0, t, V, W, H, false)) + mv(-k * W, 0, base); }
+  if (t > 27.6 && t < 28) { const k = inn(pr(t, 27.6, 28)); const m6 = V ? 1.75 : 1.5, m7 = V ? 1.55 : 1.4, j = io(pr(t, 27.6, 28)), y6 = (V ? 1010 : 720) - 46 - 55 * m6; return mv(0, -k * H, s6(s, t, V, W, H, false)) + mv(0, (1 - k) * H, s7(0, t, V, W, H, false)) + M(t, {x: lerp(V ? 440 : 830, 850 - (V ? 400 : 0), j), y: lerp(y6, 110, j), s: lerp(m6, m7, j), rot: -200 * j, face: 'wow', ...mix(POSE.leap, POSE.tuck, j)}); }
+  return base;
+}

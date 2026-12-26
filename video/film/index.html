@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="../../css/app.css">
+<style>html,body{background:#fff;overflow:hidden}#f{position:fixed;inset:0;width:100vw;height:100vh}
+.mo{fill:none;stroke:#16201A;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round}path.mo[fill],ellipse.mo{fill:#C2283C}
+.d{font-family:Archivo;font-weight:800;font-stretch:125%;letter-spacing:-.03em}.hd{font-family:"Shantell Sans";font-weight:800}.b{font-family:Figtree;font-weight:600}</style>
+<svg style="position:absolute;visibility:hidden"><text id="ms" font-size="100"></text></svg><svg id="f"></svg>
+<script type="module">import {frame} from './film.js';
+await Promise.all(['800 20px Archivo', '800 20px "Shantell Sans"', '600 20px Figtree'].map(x => document.fonts.load(x)));
+const DEF = `<filter id="sticker" x="-30%" y="-30%" width="160%" height="160%"><feMorphology in="SourceAlpha" operator="dilate" radius="4"/><feComposite operator="in" in2="SourceAlpha" result="z"/><feMorphology in="SourceAlpha" operator="dilate" radius="4" result="d"/><feFlood flood-color="#FFF8E8"/><feComposite in2="d" operator="in" result="e"/><feMerge><feMergeNode in="e"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`.replace(/<feMorphology in="SourceAlpha" operator="dilate" radius="4"\/><feComposite operator="in" in2="SourceAlpha" result="z"\/>/, '');
+const f = document.getElementById('f');
+window.show = (t, V) => { f.setAttribute('viewBox', V ? '0 0 900 1600' : '0 0 1600 900'); f.innerHTML = `<defs>${DEF}</defs>` + frame(t, V); };
+const q = new URLSearchParams(location.search); if (q.has('play')) { const t0 = performance.now(), V = q.has('v'), go = () => { show(((performance.now() - t0) / 1000) % 60, V); requestAnimationFrame(go); }; go(); }
+window.ready = 1;</script>

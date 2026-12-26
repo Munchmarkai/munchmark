@@ -1,0 +1,8 @@
+// node render.js BASE OUT.mp4 h|v [fps] [t0] [t1]  -> silent film; pages draw frames in parallel, ffmpeg takes them in order
+const {chromium} = require('playwright'), {spawn} = require('child_process'); const [,, base, out, o, fps = 60, t0 = 0, t1 = 60] = process.argv, V = o === 'v', N = Math.round((t1 - t0) * fps), J = +process.env.J || 2;
+(async () => { const br = await chromium.launch(), sz = V ? {width: 1080, height: 1920} : {width: 1920, height: 1080};
+  const ps = await Promise.all(Array.from({length: J}, async () => { const p = await br.newPage({viewport: sz}); p.on('pageerror', e => { console.log('ERR', e.message); process.exit(1); }); await p.goto(base + '/video/film/index.html'); await p.waitForFunction('window.ready'); return p; }));
+  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', fps, '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:v', 'libx264', '-preset', process.env.PRESET || 'medium', '-crf', '16', out], {stdio: ['pipe', 'inherit', 'inherit']});
+  const s0 = Date.now(), buf = {}; let next = 0, sent = 0;
+  await Promise.all(ps.map(async p => { while (next < N) { const i = next++; await p.evaluate(([t, V]) => show(t, V), [+t0 + i / fps, V]); buf[i] = await p.screenshot({type: 'jpeg', quality: 96}); while (buf[sent]) { const b = buf[sent]; delete buf[sent++]; if (!ff.stdin.write(b)) await new Promise(r => ff.stdin.once('drain', r)); } } }));
+  while (sent < N) { ff.stdin.write(buf[sent++]); } ff.stdin.end(); await new Promise(r => ff.on('close', r)); await br.close(); console.log(out, N, 'frames', ((Date.now() - s0) / 1000).toFixed(1) + 's'); })();

@@ -15,13 +15,13 @@ const FACES = {
   munch: '<path d="M-10 -54 q10 7 20 0" class="mo"/><path d="M16 -47 q12 -4 11 -15" class="mo"/><path d="M-4 -44 h.1 M5 -41 h.1" stroke="#16201A" stroke-width="4" stroke-linecap="round"/>',
 };
 export function monkey({x = 0, y = 0, s = 1, rot = 0, flip = false, face = 'happy', look = [0, 0], wink = false,
-  aL = [-44, -8, 8], aR = [44, -8, -8], lL = [-16, 46, 4], lR = [16, 46, -4], tail = 'M16 8 C60 30 70 -20 48 -30 C34 -36 30 -16 44 -14', headRot = 0, hold = '', back = '', ghost = 1}){
+  aL = [-44, -8, 8], aR = [44, -8, -8], lL = [-16, 46, 4], lR = [16, 46, -4], tail = 'M16 8 C60 30 70 -20 48 -30 C34 -36 30 -16 44 -14', headRot = 0, hold = '', back = '', ghost = 1, tailRot = 0, sx = 1, sy = 1, blink = false}){
   const A = limb([-16, -26], aL, 11), B = limb([16, -26], aR, 11), C = limb([-10, 12], lL, 13), D = limb([10, 12], lR, 13);
-  const eye = (cx, w) => w ? `<path d="M${cx - 6} -73 q6 -6 12 0" class="mo"/>` : face === 'bonk'
+  const eye = (cx, w) => w || blink ? `<path d="M${cx - 6} -73 q6 -6 12 0" class="mo"/>` : face === 'bonk'
     ? `<path d="M${cx - 5} -78 l10 9 M${cx + 5} -78 l-10 9" class="mo"/>`
     : `<circle cx="${cx + look[0]}" cy="${-73 + look[1]}" r="5" fill="${INK}"/><circle cx="${cx + look[0] + 1.7}" cy="${-74.7 + look[1]}" r="1.7" fill="#fff"/>`;
-  return `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s}) rotate(${rot})" opacity="${ghost}"><g filter="url(#sticker)">${back}
-    <path d="${tail}" fill="none" stroke="${INK}" stroke-width="16" stroke-linecap="round"/><path d="${tail}" fill="none" stroke="${FUR}" stroke-width="9" stroke-linecap="round"/>
+  return `<g transform="translate(${x} ${y}) scale(${(flip ? -s : s) * sx} ${s * sy}) rotate(${rot})" opacity="${ghost}"><g filter="url(#sticker)">${back}
+    <g transform="rotate(${tailRot} 6 6)"><path d="${tail}" fill="none" stroke="${INK}" stroke-width="16" stroke-linecap="round"/><path d="${tail}" fill="none" stroke="${FUR}" stroke-width="9" stroke-linecap="round"/></g>
     ${C.ink}${D.ink}${C.fur}${D.fur}${paw(lL[0], lL[1], 9)}${paw(lR[0], lR[1], 9)}
     ${A.ink}${A.fur}
     <ellipse cx="0" cy="-10" rx="24" ry="29" fill="${FUR}" stroke="${INK}" stroke-width="4"/><ellipse cx="0" cy="-5" rx="14" ry="19" fill="${SKIN}"/>

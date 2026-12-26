@@ -1,0 +1,6 @@
+// the monkey is what the eye follows, so it must never vanish or teleport: node track.js BASE h|v
+const {chromium} = require('playwright'); const [,, base, o] = process.argv, V = o === 'v';
+(async () => { const b = await chromium.launch(), p = await b.newPage({viewport: V ? {width: 900, height: 1600} : {width: 1600, height: 900}}); p.on('pageerror', e => console.log('ERR', e.message)); await p.goto(base + '/video/film/index.html'); await p.waitForFunction('window.ready');
+  const r = await p.evaluate(V => { const a = []; for (let i = 0; i < 3600; i++) { show(i / 60, V); const m = [...document.querySelectorAll('.mk')].map(e => e.querySelector('g').getCTM()); a.push(m.map(c => [c.e, c.f])); } return a; }, V);
+  let gone = 0, out = []; r.forEach((m, i) => { if (m.length !== 1) out.push(`${(i / 60).toFixed(2)}s count ${m.length}`); if (i && m[0] && r[i - 1][0]) { const d = Math.hypot(m[0][0] - r[i - 1][0][0], m[0][1] - r[i - 1][0][1]); if (d > 75) out.push(`${(i / 60).toFixed(2)}s jump ${d | 0} (${r[i - 1][0].map(x => x | 0)} -> ${m[0].map(x => x | 0)})`); } if (m[0]) { const [x, y] = m[0]; if (x < -20 || y < -20 || x > (V ? 920 : 1620) || y > (V ? 1620 : 920)) gone++; } });
+  console.log(o, 'off screen', (gone / 60).toFixed(2) + 's', '\n' + out.join('\n')); await b.close(); })();
