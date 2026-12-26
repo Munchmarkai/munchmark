@@ -11,6 +11,6 @@
 - **Web address:** `SITE`, same place.
 - **Render:** serve the repo root, then `node video/film/render.js http://localhost:8123 out.mp4 h` (or `v`). About 3 minutes each.
 - **Sound:** `python3 video/music/make_sfx.py music.wav mix.wav` adds the sound effects, then ffmpeg joins sound and picture.
-- **Checks:** `film/sheet.js` makes contact sheets; `film/track.js` lists any frame where the monkey vanishes or jumps.
+- **Checks:** `film/sheet.js` makes contact sheets; `film/track.js` lists any frame where the monkey vanishes or jumps. `film/motion.js` flags any single frame where his place, size or a limb snaps (cuts at 4 and 8 s and quick turns are expected).
 
 The finished MP4s are not in the repo because of their size. The storyboard shows the older single Plus price.
