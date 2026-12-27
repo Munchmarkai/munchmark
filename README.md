@@ -46,7 +46,7 @@ Members' Gemini requests go through the small server in `worker/gemini-proxy.js`
    Then **Deploy**.
    For free codes, also open **Storage & Databases → KV → Create**, name it `munchmark-codes`, then in the worker's **Settings → Bindings → Add → KV namespace** use the variable name `CODES` and pick that namespace. **Deploy** again.
 5. In Stripe, make two products, Munchmark Premium and Munchmark Pro, each with a monthly and a yearly recurring price. Then make one **Payment Link** per price. On each link, under **After payment**, choose **Don't show confirmation page** and redirect to `https://munchmarkai.app/?paid={CHECKOUT_SESSION_ID}`. The app reads that, asks the server to check it with Stripe, and turns the plan on. The member's key is their subscription ID (`sub_…`): the app shows it once to copy, and pasting it in Profile → App settings brings the plan back on a new phone.
-6. On GitHub, edit `js/config.js`: `GEMINI_PROXY` is the worker's address, `CHECKOUT` holds the four Payment Links (all empty shows "coming soon"), `PRICES` and `FOUNDING_OFFER` fill the Plans page, and `PLUS_DAILY_LIMIT` and `PREMIUM_DAILY_LIMIT` match the server's limits. Commit.
+6. On GitHub, edit `js/config.js`: `GEMINI_PROXY` is the worker's address, `CHECKOUT` holds the four Payment Links (all empty shows "coming soon"), `PRICES` fills the Plans page (and `FOUNDING_OFFER`, if you ever run an offer, adds a line to it), and `PLUS_DAILY_LIMIT` and `PREMIUM_DAILY_LIMIT` match the server's limits. Commit.
 7. Open the app twice so it picks up the change. Test in Stripe's test mode first: buy a plan with the card 4242 4242 4242 4242, check the app turns it on, then cancel the test subscription and check Gemini stops within 6 hours.
 
 ### Free codes for people you choose

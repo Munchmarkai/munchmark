@@ -21,8 +21,8 @@ export const PRICES = {
   proMonthly: '$1.99', proYearly: '$9.99',
 };
 
-// The founding offer on the Plans page: the first yearly Pro members keep this price. Empty hides it.
-export const FOUNDING_OFFER = 'Founding offer: the first 200 yearly Pro members keep $9.99 a year for as long as they stay.';
+// An offer line on the Plans page, shown with yearly prices. Empty hides it. (The founding offer was dropped Dec 26.)
+export const FOUNDING_OFFER = '';
 
 // The Plans page, opened by every "Get a plan" button once a checkout link is set.
 export const PLUS_CHECKOUT_URL = Object.values(CHECKOUT).some(Boolean) ? 'plans.html' : '';
