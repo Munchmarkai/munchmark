@@ -42,7 +42,7 @@ const crumbs = (s, bt, m) => bt.map((b, i) => burst(s, b, ...m, 11, ['#fff', '#f
 
 /* 2 · 4-8 s · the bite */
 function s2(s, t, V, W, H){
-  const cx = W / 2, cy = V ? 520 : 355, w = V ? 640 : 520, u = w / 120, ms = V ? 1.7 : 1.6, bt = [1, 1.5, 2], e = eat(s, bt, [cx, cy, w], ms, !V), wy = cy + w / 2 + (V ? 150 : 92), fs = V ? 106 : 118;
+  const cx = W / 2, cy = V ? 520 : 355, w = V ? 540 : 520, u = w / 120, ms = V ? 1.7 : 1.6, bt = [1, 1.5, 2], e = eat(s, bt, [cx, cy, w], ms, !V), wy = cy + w / 2 + (V ? 150 : 92), fs = V ? 106 : 118;
   const inK = E(s, 0, .72), F = lerp(V ? 1150 : 760, e.F, E(s, 0, .6)), dX = lerp(-e.r - 60, e.cx, inK), phi = e.phi + (dX - e.cx) / e.r * 57.3, dy = F - e.F;
   let x, y = null, o, face = e.face, sm2 = ms, hop = 0;
   if (s < .68) { const k = sm(s, 0, .68); x = lerp(S1X(V), e.x, k); sm2 = lerp(V ? 1.75 : 2, ms, k); const r = run((x - S1X(V)) / (V ? 190 : 250), .9), q = sm(s, 0, .1) * (1 - sm(s, .55, .68)); o = {...mix(POSE.stand, r, q), rot: 9 * q, tailRot: r.tailRot * q}; hop = r.dy * q; }
