@@ -2,6 +2,8 @@ import {monkey} from '../storyboard/monkey.js';
 export const K = '#16201A', G = '#2E7A4D', Y = '#FFD23F', R = '#FF6B6B', B = '#4CB5F5', B2 = '#9AD8FB', P = '#B79CFF', L = '#6FD08C', C = '#FFF8E8', O = '#FF9F1C';
 export const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, k) => a + (b - a) * k;
 export const pr = (s, a, b) => cl((s - a) / (b - a));
+export const lin = pr;   // straight-line progress; films use sm(), which is always eased
+export const sm = (s, a, b) => { const k = pr(s, a, b); return k * k * (3 - 2 * k); };
 export const out = k => 1 - (1 - k) ** 3, inn = k => k ** 3, io = k => k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
 export const ss = k => k * k * (3 - 2 * k), hump = (s, a, b) => s <= a || s >= b ? 0 : Math.abs(Math.sin((s - a) / .5 * Math.PI));   // hump: hops of half a second, so a and b must be whole hops apart
 export const back = k => k <= 0 ? 0 : k >= 1 ? 1 : 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
@@ -38,7 +40,7 @@ export const BITES = [[108.2, 40.5], [96.8, 23.2], [79.5, 11.8]];
 export const mark = (cx, cy, w, c, k, b = [1, 1, 1], ck = 1) => { const id = 'b' + (cid = (cid + 1) % 9999); return `<g transform="translate(${cx} ${cy}) scale(${w / 120}) translate(-60 -60)"><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120"><rect width="120" height="120" fill="#fff"/>${BITES.map(([x, y], i) => circ(x, y, 14 * b[i], '#000')).join('')}</mask><circle cx="60" cy="60" r="50" fill="${c}" mask="url(#${id})"/><path d="M34 62 L51 78 L81 46" fill="none" stroke="${k}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" ${ck < 1 ? `stroke-dasharray="${67 * ck} 99" opacity="${ck > .02 ? 1 : 0}"` : ''}/></g>`; };
 // a burst of bits: colors, count, speed; falls with gravity
 export const burst = (s, at, x, y, n, cols, sp = 420, seed = 1, grav = 1500, size = 13, life = .8) => { const u = s - at; if (u <= 0 || u > life) return ''; let r = ''; for (let i = 0; i < n; i++) { const a = -Math.PI * (.08 + .84 * rnd(seed + i)), v = sp * (.5 + .7 * rnd(seed + i + 50)); r += circ(x + Math.cos(a) * v * u, y + Math.sin(a) * v * u + grav * u * u / 2, size * (.5 + .7 * rnd(seed + i + 90)) * (1 - (u / life) ** 3), cols[i % cols.length], `stroke="${K}" stroke-width="${3.5 * (1 - (u / life) ** 3)}"`); } return r; };
-export const ring = (s, at, x, y, r, col, w = 12, d = .45) => { const k = pr(s, at, at + d); return k <= 0 || k >= 1 ? '' : `<circle cx="${x}" cy="${y}" r="${r * (.5 + .7 * out(k))}" fill="none" stroke="${col}" stroke-width="${w * (1 - k)}"/>`; };
+export const ring = (s, at, x, y, r, col, w = 12, d = .45) => { const k = pr(s, at, at + d); return k <= 0 || k >= 1 ? '' : `<circle cx="${x}" cy="${y}" r="${r * (.5 + .7 * out(k))}" fill="none" stroke="${col}" stroke-width="${w * (1 - ss(k))}"/>`; };
 
 /* ---- the monkey's body language ---- */
 export const POSE = {
@@ -70,4 +72,5 @@ export const M = (t, {gy, y, s = 1, dy = 0, tailRot, ...o}) => { const blink = o
   return '<g class="mk">' + monkey(q) + '</g>'; };
 // squash on landing at time `at`
 export const land = (s, at, amt = .28) => { const u = s - at; if (u < 0 || u > .6) return {sx: 1, sy: 1}; const q = amt * Math.exp(-u * 9) * Math.cos(u * 22) * ss(cl(u / .06)); return {sx: 1 + q, sy: 1 - q}; };
-export const arc = (k, x0, y0, x1, y1, h) => [lerp(x0, x1, k), lerp(y0, y1, k) - h * 4 * k * (1 - k)];
+// a jump: travel eases out and in, height follows gravity
+export const arc = (k, x0, y0, x1, y1, h) => [lerp(x0, x1, ss(k)), lerp(y0, y1, k) - h * 4 * k * (1 - k)];
