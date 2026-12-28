@@ -15,7 +15,7 @@ import { parseDiet, applyDiet } from './diet.js';
 import { waterGoal, estimate, bloatLabel, COMPONENT_LABEL } from './water.js';
 import { CHAINS, CHAIN_BY, KIND_LABEL, initRestaurants, menuFor, genericMenu, detectChain, chainByName, kindFromName, rankMenu, portionsOf, nutOf, suggest, parseMenuText, parseMenuWords, estimateMenuItem, stripChainName, menuRole } from './restaurants.js';
 import * as G from './gemini.js';
-import { GEMINI_PROXY as PROXY_SET, PLUS_CHECKOUT_URL, PLUS_PRICE, PLUS_DAILY_LIMIT, PREMIUM_DAILY_LIMIT } from './config.js';
+import { GEMINI_PROXY as PROXY_SET, PLUS_CHECKOUT_URL, PLUS_PRICE, PLUS_DAILY_LIMIT, PREMIUM_DAILY_LIMIT, LITE_DAILY_LIMIT } from './config.js';
 import * as MF from './matfuel.js';
 // the example address from the instructions isn't a real server
 const GEMINI_PROXY = ((v) => !v || /yourname\.workers\.dev/i.test(v) ? '' : /^https?:\/\//i.test(v) ? v : 'https://' + v)(String(PROXY_SET || '').trim());
@@ -1387,11 +1387,11 @@ function renderPanGem(){
 async function pantryGemini(){
   const q = $('#pan-search').value.trim(), ph = S.pan.photo;
   if (!q && !ph) { toast('Type a food or take a photo first'); $('#pan-search').focus(); return; }
-  if (!gemOn(q ? 'text' : 'photo')) { toast(gemOffText(q ? 'text' : 'photo')); return; }
+  if (!gemOn(q ? 'text' : 'pantry')) { toast(gemOffText(q ? 'text' : 'pantry')); return; }
   const st0 = S.pan.gm = {busy:true, step:q ? `Asking Gemini about “${q.slice(0, 50)}”…` : 'Asking Gemini what’s in the photo…'}; renderPanGem();
   let st;
   try {
-    const r = q ? await G.foodFromText({...gemAuth(), text:q}) : await G.foodFromPhoto({...gemAuth(), image:await photoB64(ph.orig || ph.blob, 1280), note:'This is a pantry, fridge or grocery haul. List each separate food product you can see.'});
+    const r = q ? await G.foodFromText({...gemAuth(), text:q}) : await G.foodFromPhoto({...gemAuth(), image:await photoB64(ph.orig || ph.blob, 1280), use:'pantry', note:'This is a pantry, fridge or grocery haul. List each separate food product you can see.'});
     noteModel(r); st = {items:r.items || [], model:r.model, added:new Set()};
   } catch (e) { console.warn(e); st = {err:gemErrText(e)}; }
   if (S.pan.gm !== st0) return;
@@ -2911,17 +2911,20 @@ const plusKey = () => String(settings().plusKey || '').trim();
 const plusOffered = () => !!GEMINI_PROXY;
 // 'key': this phone's own Gemini key (advanced) · 'plus': a Munchmark Plus license · '': free, on-device only
 const gemMode = () => gemKey() ? 'key' : plusKey() && GEMINI_PROXY ? 'plus' : '';
-// 'premium' (Gemini for meal photos only) or 'pro' (Gemini everywhere). Free codes and older licenses are Pro.
-const plusTier = () => settings().plusInfo?.tier === 'premium' ? 'premium' : 'pro';
+// 'lite' (meal photos), 'premium' (adds typed foods and pantry) or 'pro' (everything, menus too).
+// Free codes and older licenses are Pro.
+const plusTier = () => ['lite', 'premium'].includes(settings().plusInfo?.tier) ? settings().plusInfo.tier : 'pro';
+const TIER_USES = {lite:['photo'], premium:['photo', 'text', 'pantry'], pro:['photo', 'text', 'pantry', 'menu']};
+const tierHas = use => TIER_USES[plusTier()].includes(use);
 // paid plans get the fair-use limit; the owner's free codes have none (0)
-const plusLimit = () => { const i = settings().plusInfo; return i?.kind === 'code' ? 0 : i?.daily || (plusTier() === 'premium' ? PREMIUM_DAILY_LIMIT : PLUS_DAILY_LIMIT); };
+const plusLimit = () => { const i = settings().plusInfo; return i?.kind === 'code' ? 0 : i?.daily || ({lite:LITE_DAILY_LIMIT, premium:PREMIUM_DAILY_LIMIT}[plusTier()] || PLUS_DAILY_LIMIT); };
 const gemAuth = () => gemKey() ? {key:gemKey()} : {proxy:GEMINI_PROXY, license:plusKey(), limit:plusLimit()};
 // with Plus, nothing goes to Google until the person has confirmed once (activating does that)
 const sharedAsk = () => gemMode() === 'plus' && settings().gemShared == null && navigator.onLine;
-// use: 'photo' (meal photos), 'text' (typed foods) or 'menu' (restaurant menus). Premium covers photos only.
-const gemOn = (use = 'photo') => navigator.onLine && (gemMode() === 'key' || (gemMode() === 'plus' && settings().gemShared === true && (use === 'photo' || plusTier() !== 'premium')));
+// use: 'photo' (meal photos), 'text' (typed foods), 'pantry' (pantry or fridge photos) or 'menu' (restaurant menus)
+const gemOn = (use = 'photo') => navigator.onLine && (gemMode() === 'key' || (gemMode() === 'plus' && settings().gemShared === true && tierHas(use)));
 const gemOffText = use => !navigator.onLine ? 'You’re offline. Gemini needs a connection.'
-  : gemMode() === 'plus' && settings().gemShared === true && use !== 'photo' ? 'Typed foods and menus with Gemini come with Pro. Premium covers meal photos.'
+  : gemMode() === 'plus' && settings().gemShared === true && !tierHas(use) ? (use === 'menu' ? 'Restaurant menus with Gemini come with Pro.' : 'Typed foods and pantry with Gemini come with Premium and Pro. Lite covers meal photos.')
   : gemMode() === 'plus' ? 'Gemini is off on this phone. Turn it on in Profile → App settings.' : 'Gemini comes with a Munchmark plan. See Profile → App settings.';
 // free users pick once: the free on-device recognizer, or Gemini with Plus
 // Plus (or the person's own key): photos and typed food go to Gemini only, never the on-device recognizer or the
@@ -3015,7 +3018,7 @@ function choiceHTML(ctx){
     <div class="ai-opts">
       <div class="ai-opt"><span><b>On-device</b> <span class="tag">Free</span></span><small>Runs on this phone. Private and works offline, but rougher on brands, restaurant food and portions.</small>
         <button type="button" class="btn ghost sm" data-action="ai-choose" data-v="device" data-ctx="${ctx}">Use free on-device</button></div>
-      <div class="ai-opt"><span><b>Google Gemini</b> <span class="tag">Premium · Pro</span></span><small>Much better at brands, restaurant items, menus and portions. ${esc(PLUS_PRICE)}. 18+.</small>
+      <div class="ai-opt"><span><b>Google Gemini</b> <span class="tag">Lite · Premium · Pro</span></span><small>Much better at brands, restaurant items, menus and portions. ${esc(PLUS_PRICE)}. 18+.</small>
         <div class="row2">${plusBuyHTML()}<button type="button" class="btn ghost sm" data-action="ai-choose" data-v="plus" data-ctx="${ctx}">I have a key or code</button></div></div>
     </div></div>`;
 }
@@ -3101,7 +3104,7 @@ async function plusActivate(){
   plusChecking = true;
   try {
     const r = await G.checkPlus({proxy:GEMINI_PROXY, license:v});
-    Object.assign(settings(), {plusKey:v, plusInfo:{kind:r.kind, tier:r.tier, plan:r.plan, expires:r.expires, daily:r.daily, menuDaily:r.menuDaily, t:Date.now()}, gemShared:true, aiChoice:'plus'});
+    Object.assign(settings(), {plusKey:v, plusInfo:{kind:r.kind, tier:r.tier, plan:r.plan, expires:r.expires, daily:r.daily, bigDaily:r.bigDaily, t:Date.now()}, gemShared:true, aiChoice:'plus'});
     G.forget(); saveProfile(); plusChecking = false;
     const q = S.gm.type?.choice ? S.gm.type.q : '';
     if (S.gm.type?.choice) S.gm.type = null;
@@ -3123,7 +3126,7 @@ async function plusFromLink(){
   try {
     const r = await G.claimPlus({proxy:GEMINI_PROXY, session});
     const already = plusKey() === r.license;
-    Object.assign(settings(), {plusKey:r.license, plusInfo:{kind:r.kind, tier:r.tier, plan:r.plan, expires:r.expires, daily:r.daily, menuDaily:r.menuDaily, t:Date.now()}, gemShared:true, aiChoice:'plus'});
+    Object.assign(settings(), {plusKey:r.license, plusInfo:{kind:r.kind, tier:r.tier, plan:r.plan, expires:r.expires, daily:r.daily, bigDaily:r.bigDaily, t:Date.now()}, gemShared:true, aiChoice:'plus'});
     G.forget(); saveProfile(); renderGemStatus(); renderTypeExtra();
     toast(`${r.plan} is on. Gemini will recognize your food.`);
     // the key is how they get the plan back on a new phone (or in the home-screen app, which keeps its own storage on iPhone)
@@ -3201,7 +3204,7 @@ function renderGemStatus(kcal){
   }
   const buy = $('#plus-buy');
   if (buy) buy.innerHTML = plusKey() ? (st.plusInfo?.kind === 'code' ? 'To use the code on another phone, paste it there too.'
-      : `${st.plusInfo?.tier === 'premium' ? 'Premium covers Gemini for meal photos; typed foods and menus come with Pro. ' : ''}Your key is in the box above. Keep a copy somewhere safe: pasting it on a new phone brings your plan back. Manage or cancel from the receipt email Stripe sent you.`)
+      : `${plusTier() === 'lite' ? 'Lite covers Gemini for meal photos; typed foods and pantry come with Premium, menus with Pro. ' : plusTier() === 'premium' ? 'Premium covers meal photos, typed foods and pantry; menus come with Pro. ' : ''}Your key is in the box above. Keep a copy somewhere safe: pasting it on a new phone brings your plan back. Manage or cancel from the receipt email Stripe sent you.`)
     : PLUS_CHECKOUT_URL ? `${plusBuyHTML('btn ghost sm')} <span>${esc(PLUS_PRICE)}. After you pay, your plan turns on by itself.</span>` : `Munchmark plans (${esc(PLUS_PRICE)}) are coming soon. The on-device recognizer is free in the meantime.`;
   const el = $('#gem-status'); if (!el) return;
   if (!gemKey()) { el.textContent = 'Not set.'; return; }

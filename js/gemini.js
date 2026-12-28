@@ -12,7 +12,6 @@ export const PLAN = [
   {model:'gemini-3.5-flash-lite', search:false},
   {model:'gemini-3.1-flash-lite', search:false},
   {model:'gemini-flash-lite-latest', search:false},
-  {model:'gemini-flash-latest', search:false},
 ];
 export const modelName = m => 'Gemini ' + String(m || '').replace(/^gemini-/, '').split('-').map(w => w === 'latest' ? '(latest)' : /^\d/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ').replace('Flash Lite', 'Flash-Lite');
 
@@ -199,9 +198,9 @@ const MENU_NAME_SYSTEM = `List popular items on the current US menu of the resta
 ${MENU_SHAPE}`;
 
 /* ---------- tasks ---------- */
-export async function foodFromPhoto({key, proxy, license, limit, image, mime = 'image/jpeg', note = ''}){
+export async function foodFromPhoto({key, proxy, license, limit, image, mime = 'image/jpeg', note = '', use = 'photo'}){
   const parts = [{inline_data:{mime_type:mime, data:image}}, {text:note ? `The person's note: ${note}` : 'No note from the person.'}];
-  const r = await ask({key, proxy, license, limit, use:'photo', system:PHOTO_SYSTEM, parts});
+  const r = await ask({key, proxy, license, limit, use, system:PHOTO_SYSTEM, parts});
   const j = parseJSON(r.text);
   if (!j) throw new GeminiError('bad', 'Gemini’s answer couldn’t be read.');
   return {...r, items:items(j), notes:str(j.notes, 200), cut:!!j.cut};
@@ -233,7 +232,7 @@ export async function testKey(auth){
   return {model:r.model, search:r.search, kcal:j && Number(j.kcal) > 0 ? Math.round(Number(j.kcal)) : null};
 }
 
-// Munchmark Plus: ask the Plus server whether this key works. {kind, tier, plan, expires, daily, menuDaily}
+// Munchmark plans: ask the server whether this key works. {kind, tier, plan, expires, daily, bigDaily}
 export async function checkPlus({proxy, license}){
   if (!proxy) throw new GeminiError('plus', 'Munchmark Plus isn’t set up in this copy of the app.', {own:true});
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
@@ -244,7 +243,7 @@ export async function checkPlus({proxy, license}){
   } catch (e) {
     throw new GeminiError('net', e && e.name === 'AbortError' ? 'The Plus server took too long to answer.' : 'Couldn’t reach the Plus server.', {shared:true});
   } finally { clearTimeout(t); }
-  if (r.ok && j && j.ok) return {kind:j.kind || 'license', tier:j.tier || 'pro', plan:j.plan || 'Munchmark Pro', expires:j.expires || null, daily:j.daily || 0, menuDaily:j.menuDaily || 0};
+  if (r.ok && j && j.ok) return {kind:j.kind || 'license', tier:j.tier || 'pro', plan:j.plan || 'Munchmark Pro', expires:j.expires || null, daily:j.daily || 0, bigDaily:j.bigDaily || 0};
   const e = (j && j.error) || {};
   throw new GeminiError(e.macrolens || classify(r.status, j), e.message || `HTTP ${r.status}`, {status:r.status, own:!!e.macrolens, shared:true});
 }
@@ -261,7 +260,7 @@ export async function claimPlus({proxy, session}){
   } catch (e) {
     throw new GeminiError('net', e && e.name === 'AbortError' ? 'The Munchmark server took too long to answer.' : 'Couldn’t reach the Munchmark server.', {shared:true});
   } finally { clearTimeout(t); }
-  if (r.ok && j && j.ok && j.license) return {license:j.license, kind:j.kind || 'stripe', tier:j.tier || 'pro', plan:j.plan || 'Munchmark Pro', expires:j.expires || null, daily:j.daily || 0, menuDaily:j.menuDaily || 0};
+  if (r.ok && j && j.ok && j.license) return {license:j.license, kind:j.kind || 'stripe', tier:j.tier || 'pro', plan:j.plan || 'Munchmark Pro', expires:j.expires || null, daily:j.daily || 0, bigDaily:j.bigDaily || 0};
   const e = (j && j.error) || {};
   throw new GeminiError(e.macrolens || classify(r.status, j), e.message || `HTTP ${r.status}`, {status:r.status, own:!!e.macrolens, shared:true});
 }

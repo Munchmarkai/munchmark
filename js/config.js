@@ -4,11 +4,13 @@
 // through it; free users never touch it. Leave it empty to turn Plus off (each person can still add their own key).
 export const GEMINI_PROXY = 'https://api.munchmarkai.app';
 
-// The four Stripe Payment Links, like 'https://buy.stripe.com/…'. Make each link in Stripe with "After payment →
+// The six Stripe Payment Links, like 'https://buy.stripe.com/…'. Make each link in Stripe with "After payment →
 // Don't show confirmation page → Redirect customers to your website" set to
 //   https://munchmarkai.app/?paid={CHECKOUT_SESSION_ID}
-// so the app can turn the plan on by itself. While all four are empty, the app says the plans are coming soon.
+// so the app can turn the plan on by itself. While all six are empty, the app says the plans are coming soon.
 export const CHECKOUT = {
+  liteMonthly: '',
+  liteYearly: '',
   premiumMonthly: '',
   premiumYearly: '',
   proMonthly: '',
@@ -17,8 +19,9 @@ export const CHECKOUT = {
 
 // The prices on the Plans page. Keep them the same as the prices in Stripe.
 export const PRICES = {
-  premiumMonthly: '$0.99', premiumYearly: '$5.99',
-  proMonthly: '$1.99', proYearly: '$9.99',
+  liteMonthly: '$0.99', liteYearly: '$5.99',
+  premiumMonthly: '$1.99', premiumYearly: '$11.99',
+  proMonthly: '$2.99', proYearly: '$15.99',
 };
 
 // An offer line on the Plans page, shown with yearly prices. Empty hides it. (The founding offer was dropped Dec 26.)
@@ -28,11 +31,13 @@ export const FOUNDING_OFFER = '';
 export const PLUS_CHECKOUT_URL = Object.values(CHECKOUT).some(Boolean) ? 'plans.html' : '';
 
 // The short price line shown next to the Gemini option.
-export const PLUS_PRICE = 'From $0.99 a month';
+export const PLUS_PRICE = 'From $5.99 a year';
 
-// Gemini requests a member may send per day (fair use). Keep them the same as PRO_DAILY and PREMIUM_DAILY on the server.
+// Gemini requests a member may send per day (fair use). Keep them the same as PRO_DAILY, PREMIUM_DAILY and
+// LITE_DAILY on the server.
 export const PLUS_DAILY_LIMIT = 12;
-export const PREMIUM_DAILY_LIMIT = 5;
+export const PREMIUM_DAILY_LIMIT = 8;
+export const LITE_DAILY_LIMIT = 3;
 
 // MatFuel (the wrestling meal-plan app): its team server, which takes what's logged here and hands it to MatFuel
 // when someone connects the two (MatFuel → Me → Munchmark). Leave it empty to hide the option.

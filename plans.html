@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Munchmark plans</title>
-<meta name="description" content="Munchmark is a free calorie tracker that runs on your phone. Premium and Pro add Google Gemini for photos, typed foods and restaurant menus.">
+<meta name="description" content="Munchmark is a free calorie tracker that runs on your phone. Lite, Premium and Pro add Google Gemini for meal photos, typed foods, pantry scans and restaurant menus.">
 <style>
   :root{--bg:#F2F4EE;--surface:#FFFFFF;--ink:#17201A;--muted:#55605A;--line:#D8DDD3;--accent:#2E7A4D;--on-accent:#FFFFFF;--soft:#E3EEE6}
   @media (prefers-color-scheme: dark){:root{--bg:#020301;--surface:#0F1411;--ink:#E8EDE9;--muted:#A3ADA6;--line:#2A322D;--accent:#6CC491;--on-accent:#0F1311;--soft:#13261A}}
@@ -20,7 +20,7 @@
   .toggle{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;margin:18px 0 6px;background:var(--surface)}
   .toggle button{font:inherit;font-size:15px;font-weight:650;border:0;border-radius:999px;padding:7px 16px;background:none;color:var(--muted);cursor:pointer}
   .toggle button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
-  .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px}
+  .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:12px}
   .plan{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
   .plan.best{border:2px solid var(--accent)}
   .plan h3{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -61,22 +61,34 @@
     <a class="buy ghost" href="./">Open the app</a>
   </section>
   <section class="plan">
-    <h3>Premium</h3>
-    <p class="price" data-price="premium"></p>
+    <h3>Lite</h3>
+    <p class="price" data-price="lite"></p>
     <ul>
       <li>Everything in Basic</li>
       <li>Gemini recognizes your meal photos</li>
-      <li>Up to 5 photos a day</li>
+      <li>Up to 3 a day</li>
+    </ul>
+    <a class="buy ghost" data-buy="lite" href="#">Get Lite</a>
+  </section>
+  <section class="plan">
+    <h3>Premium</h3>
+    <p class="price" data-price="premium"></p>
+    <ul>
+      <li>Everything in Lite</li>
+      <li>Gemini for typed foods, pantry and recipe lookups</li>
+      <li>1 pantry or fridge photo a day</li>
+      <li>Up to 8 Gemini uses a day</li>
     </ul>
     <a class="buy ghost" data-buy="premium" href="#">Get Premium</a>
   </section>
   <section class="plan best">
-    <h3>Pro <span class="tag">Best value</span></h3>
+    <h3>Pro <span class="tag">Everything</span></h3>
     <p class="price" data-price="pro"></p>
     <ul>
       <li>Everything in Premium</li>
-      <li>Gemini for typed foods and restaurant menus too</li>
-      <li>Up to 12 Gemini answers a day, 3 of them menus</li>
+      <li>Gemini reads restaurant menus, by photo or name</li>
+      <li>2 big scans a day (menus and pantry photos)</li>
+      <li>Up to 12 Gemini uses a day</li>
     </ul>
     <a class="buy" data-buy="pro" href="#">Get Pro</a>
   </section>
@@ -107,7 +119,7 @@ let every = 'yearly';
 function render(){
   $('#yearly').setAttribute('aria-pressed', String(every === 'yearly'));
   $('#monthly').setAttribute('aria-pressed', String(every === 'monthly'));
-  for (const tier of ['premium', 'pro']) {
+  for (const tier of ['lite', 'premium', 'pro']) {
     const k = tier + (every === 'yearly' ? 'Yearly' : 'Monthly');
     $(`[data-price="${tier}"]`).innerHTML = `${PRICES[k] || ''} <small>${every === 'yearly' ? 'a year' : 'a month'}</small>`;
     const a = $(`[data-buy="${tier}"]`), url = CHECKOUT[k];

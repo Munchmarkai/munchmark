@@ -9,11 +9,14 @@
 //   STRIPE_KEY       Secret  a Stripe restricted key (Developers → API keys → Create restricted key) with only
 //                            "Checkout Sessions: Read" and "Subscriptions: Read". Use the rk_test_ key while testing,
 //                            then swap in the rk_live_ key when the account goes live.                  (required to sell)
-//   PREMIUM_PRICES   Text    comma-separated Stripe price IDs (price_…) for Premium, monthly and yearly
+//   LITE_PRICES      Text    comma-separated Stripe price IDs (price_…) for Lite, monthly and yearly
+//   PREMIUM_PRICES   Text    comma-separated Stripe price IDs for Premium, monthly and yearly
 //   PRO_PRICES       Text    comma-separated Stripe price IDs for Pro, monthly and yearly
-//   PREMIUM_DAILY    Text    Gemini meal photos per Premium member per day, default 5
+//   LITE_DAILY       Text    Gemini meal photos per Lite member per day, default 3
+//   PREMIUM_DAILY    Text    Gemini answers per Premium member per day, default 8
 //   PRO_DAILY        Text    Gemini answers per Pro member per day, default 12
-//   PRO_MENU_DAILY   Text    of those, menu answers per Pro member per day, default 3
+//   PREMIUM_BIG_DAILY Text   of those, big scans (pantry or fridge photos) per Premium member per day, default 1
+//   PRO_BIG_DAILY    Text    of those, big scans (menus, pantry or fridge photos) per Pro member per day, default 2
 //   LS_STORE_ID      Text    old: a Lemon Squeezy store ID, if any Lemon Squeezy licenses are still sold. They count as Pro.
 //   LS_PRODUCT_IDS   Text    optional: comma-separated Lemon Squeezy product IDs that count as Pro
 //   DAILY_LIMIT      Text    old name for PRO_DAILY; used only when PRO_DAILY isn't set. Free codes have no limit.
@@ -25,6 +28,8 @@
 //   FDC_KEY          Secret  a free api.data.gov key from fdc.nal.usda.gov/api-key-signup, for everyone's USDA searches.
 //                            Without it the app falls back to USDA's shared DEMO_KEY (about 30 searches an hour).
 //   USDA_HOURLY_LIMIT Text   USDA searches per hour from one internet connection, default 120 (cached answers don't count)
+// Daily limits are kept in a KV namespace bound as USAGE (create one named, for example, "munchmark-usage"), so a
+// count doesn't reset when Cloudflare restarts the worker. Without USAGE the counts live in memory only.
 // And under Settings → Bindings → Add → KV namespace: variable name CODES, pointing at a namespace you create in
 // Storage & Databases → KV (for example "munchmark-codes"). The codes page keeps its codes there.
 //
@@ -40,17 +45,22 @@
 // Before the first sale: turn billing on for the Google project, add a budget alert, and set FREE_TIER to no.
 // Plus promises the paid tier, where Google doesn't use requests to improve its products.
 
-const VERSION = 'v14';   // shown at the server's address, so you can tell which code Cloudflare is running
+const VERSION = 'v15';   // shown at the server's address, so you can tell which code Cloudflare is running
 const DEFAULT_ORIGINS = 'https://munchmarkai.app, https://www.munchmarkai.app';
-const MODELS = new Set(['gemini-2.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest']);
+// only the cheap Flash-Lite models: the full Flash model costs several times as much per photo
+const MODELS = new Set(['gemini-2.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest']);
 const MAX_BYTES = 8 * 1024 * 1024;
 const LS_VALIDATE = 'https://api.lemonsqueezy.com/v1/licenses/validate';
 const STRIPE = 'https://api.stripe.com/v1';
 const SUB_RE = /^sub_[A-Za-z0-9]{6,80}$/;                       // a Stripe subscription ID: the member's key
 const SESSION_RE = /^cs_(test|live)_[A-Za-z0-9]{6,200}$/;       // a Stripe Checkout Session ID from the thank-you link
 const LIVE_SUB = new Set(['active', 'trialing', 'past_due']);    // past_due: Stripe is still retrying the card
-const USES = new Set(['photo', 'text', 'menu', 'test']);
-const TIER_NAME = {premium:'Munchmark Premium', pro:'Munchmark Pro'};
+const USES = new Set(['photo', 'text', 'pantry', 'menu', 'test']);
+const BIG = new Set(['pantry', 'menu']);   // big scans: a pantry or fridge photo, or a restaurant menu
+// what each plan may ask Gemini for. Lite: meal photos. Premium: adds typed foods, pantry and recipe lookups and
+// pantry or fridge photos. Pro: everything, menus too.
+const ALLOWED = {lite:new Set(['photo', 'test']), premium:new Set(['photo', 'text', 'pantry', 'test']), pro:USES};
+const TIER_NAME = {lite:'Munchmark Lite', premium:'Munchmark Premium', pro:'Munchmark Pro'};
 const GOOD_FOR = 6 * 3600e3, BAD_FOR = 10 * 60e3;   // how long a license check is remembered
 const CODE_FOR = 60e3;                               // how long a free code's on/off is remembered
 const hits = new Map();       // per-connection and per-license counts, best effort (each Cloudflare server keeps its own)
@@ -147,12 +157,13 @@ export async function checkLicense(key, env, fetcher = fetch){
   return out;
 }
 
-// which plan a Stripe price belongs to: 'premium', 'pro' or ''
+// which plan a Stripe price belongs to: 'lite', 'premium', 'pro' or ''
 export function tierOf(priceId, env){
   priceId = String(priceId || '');
   if (!priceId) return '';
   if (list(env.PRO_PRICES).includes(priceId)) return 'pro';
   if (list(env.PREMIUM_PRICES).includes(priceId)) return 'premium';
+  if (list(env.LITE_PRICES).includes(priceId)) return 'lite';
   return '';
 }
 async function stripeGet(path, env, fetcher){
@@ -201,11 +212,24 @@ async function claim(req, env, fetcher, ip, json, fail){
     lic.why === 'down' ? 'Couldn’t reach Stripe right now. Try again in a minute.' : 'That payment didn’t start a Munchmark plan. Email munchmarksupport@gmail.com and we’ll sort it out.');
   return json(200, {ok:true, license:subId, kind:lic.kind, tier:lic.tier, plan:lic.plan, expires:lic.expires, ...limits(lic, env)});
 }
-// how many Gemini answers a member gets a day: {daily, menuDaily}. 0 means no limit.
+// how many Gemini answers a member gets a day: {daily, bigDaily}. 0 means no limit.
 export function limits(lic, env){
-  if (lic.kind === 'code') return {daily:0, menuDaily:0};
-  if (lic.tier === 'premium') return {daily:Number(env.PREMIUM_DAILY) || 5, menuDaily:0};
-  return {daily:Number(env.PRO_DAILY) || Number(env.DAILY_LIMIT) || 12, menuDaily:Number(env.PRO_MENU_DAILY) || 3};
+  if (lic.kind === 'code') return {daily:0, bigDaily:0};
+  if (lic.tier === 'lite') return {daily:Number(env.LITE_DAILY) || 3, bigDaily:0};
+  if (lic.tier === 'premium') return {daily:Number(env.PREMIUM_DAILY) || 8, bigDaily:Number(env.PREMIUM_BIG_DAILY) || 1};
+  return {daily:Number(env.PRO_DAILY) || Number(env.DAILY_LIMIT) || 12, bigDaily:Number(env.PRO_BIG_DAILY) || 2};
+}
+// today's uses for one member, {n, big}: the larger of this server's own count and the one kept in USAGE
+async function usage(id, env){
+  const k = `use:${id}:${day()}`, mem = hits.get(k) || {n:0, big:0};
+  if (!env.USAGE) return mem;
+  try { const v = await env.USAGE.get(k, 'json'); if (v) return {n:Math.max(mem.n, v.n || 0), big:Math.max(mem.big, v.big || 0)}; } catch {}
+  return mem;
+}
+function addUse(id, big, now, env, ctx){
+  const k = `use:${id}:${day()}`, v = {n:now.n + 1, big:now.big + (big ? 1 : 0)};
+  hits.set(k, v); if (hits.size > 20000) hits.clear();
+  if (env.USAGE) { const p = env.USAGE.put(k, JSON.stringify(v), {expirationTtl:3 * 86400}).catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(p); }
 }
 
 // remember the day a code was last used (one write per code per day at most)
@@ -320,7 +344,7 @@ export default {
     const refuse = () => fail(lic.why === 'down' ? 503 : 402, lic.why === 'down' ? 'server' : 'plus', why[lic.why] || why.invalid);
     if (path === '/plus/check') { if (!lic.ok) return refuse(); touch(lic, env, ctx); return json(200, {ok:true, kind:lic.kind, tier:lic.tier, plan:lic.plan, expires:lic.expires, ...limits(lic, env)}); }
     if (!lic.ok) return refuse();
-    const {daily, menuDaily} = limits(lic, env);   // 0: no daily limit
+    const {daily, bigDaily} = limits(lic, env);   // 0: no daily limit
     const use = USES.has(req.headers.get('X-Munchmark-Use')) ? req.headers.get('X-Munchmark-Use') : 'text';
 
     if (!env.GEMINI_KEY) return fail(500, 'key', 'The Munchmark Plus server has no GEMINI_KEY secret yet.');
@@ -341,16 +365,19 @@ export default {
     if (!body || typeof body !== 'object') return fail(400, 'bad', 'That request didn’t make sense.');
     delete body.tools; delete body.toolConfig; delete body.tool_config;
     const photo = hasImage(body);
-    // Premium is Gemini for meal photos: no typed foods, no menus
-    if (lic.tier === 'premium' && (use === 'menu' || use === 'text' || (use === 'photo' && !photo)))
-      return fail(403, 'plan', 'Premium covers Gemini for meal photos. Typed foods and menus come with Pro, and the on-device tools still work.');
+    // each plan only reaches the Gemini features it includes (free codes and old licenses are Pro)
+    const canUse = ALLOWED[lic.tier] || ALLOWED.pro;
+    if (!canUse.has(use) || (lic.tier === 'lite' && use === 'photo' && !photo))
+      return fail(403, 'plan', lic.tier === 'lite'
+        ? 'Lite covers Gemini for meal photos. Typed foods and pantry come with Premium, menus with Pro, and the on-device tools still work.'
+        : 'Restaurant menus with Gemini come with Pro. The typical dishes and the on-device tools still work.');
 
     // fair use: only answers that worked count toward the day's limits
-    const used = `lic:${lic.id}:${day()}`, menuUsed = `menu:${lic.id}:${day()}`;
-    if (daily && (hits.get(used) || 0) >= daily)
+    const big = BIG.has(use), now = daily || bigDaily ? await usage(lic.id, env) : {n:0, big:0};
+    if (daily && now.n >= daily)
       return fail(429, 'rate', `You’ve used today’s ${daily} Gemini requests. More tomorrow; the on-device recognizer still works.`);
-    if (use === 'menu' && menuDaily && (hits.get(menuUsed) || 0) >= menuDaily)
-      return fail(429, 'rate', `You’ve used today’s ${menuDaily} Gemini menu reads. More tomorrow; the typical dishes still show.`);
+    if (big && bigDaily && now.big >= bigDaily)
+      return fail(429, 'rate', `You’ve used today’s ${bigDaily === 1 ? 'big scan' : `${bigDaily} big scans`} (menus and pantry photos). More tomorrow; everything else still works.`);
 
     let r;
     try {
@@ -359,7 +386,7 @@ export default {
     } catch {
       return fail(502, 'server', 'The Munchmark Plus server couldn’t reach Gemini.');
     }
-    if (r.ok) { if (daily) count(used); if (use === 'menu' && menuDaily) count(menuUsed); touch(lic, env, ctx); }
+    if (r.ok) { if (daily || bigDaily) addUse(lic.id, big, now, env, ctx); touch(lic, env, ctx); }
     const h = new Headers(cors);
     h.set('Content-Type', r.headers.get('Content-Type') || 'application/json');
     return new Response(r.body, {status: r.status, headers: h});
