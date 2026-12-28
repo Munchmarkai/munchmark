@@ -6,9 +6,20 @@
 // In Cloudflare: Workers & Pages → your worker → Settings → Variables and Secrets:
 //   GEMINI_KEY       Secret  Gemini key from aistudio.google.com/apikey, on a project with billing ON   (required)
 //   ADMIN_KEY        Secret  a long password of your own (12+ characters) for the codes page at /admin
-//   LS_STORE_ID      Text    your Lemon Squeezy store ID (Settings → Stores), so only your licenses work  (required to sell)
-//   LS_PRODUCT_IDS   Text    optional: comma-separated Lemon Squeezy product IDs that count as Plus
-//   DAILY_LIMIT      Text    Gemini answers per paid license per day, default 15 (fair use). Free codes have no limit.
+//   STRIPE_KEY       Secret  a Stripe restricted key (Developers → API keys → Create restricted key) with only
+//                            "Checkout Sessions: Read" and "Subscriptions: Read". Use the rk_test_ key while testing,
+//                            then swap in the rk_live_ key when the account goes live.                  (required to sell)
+//   LITE_PRICES      Text    comma-separated Stripe price IDs (price_…) for Lite, monthly and yearly
+//   PREMIUM_PRICES   Text    comma-separated Stripe price IDs for Premium, monthly and yearly
+//   PRO_PRICES       Text    comma-separated Stripe price IDs for Pro, monthly and yearly
+//   LITE_DAILY       Text    Gemini meal photos per Lite member per day, default 3
+//   PREMIUM_DAILY    Text    Gemini answers per Premium member per day, default 8
+//   PRO_DAILY        Text    Gemini answers per Pro member per day, default 12
+//   PREMIUM_BIG_DAILY Text   of those, big scans (pantry or fridge photos) per Premium member per day, default 1
+//   PRO_BIG_DAILY    Text    of those, big scans (menus, pantry or fridge photos) per Pro member per day, default 2
+//   LS_STORE_ID      Text    old: a Lemon Squeezy store ID, if any Lemon Squeezy licenses are still sold. They count as Pro.
+//   LS_PRODUCT_IDS   Text    optional: comma-separated Lemon Squeezy product IDs that count as Pro
+//   DAILY_LIMIT      Text    old name for PRO_DAILY; used only when PRO_DAILY isn't set. Free codes have no limit.
 //   HOURLY_LIMIT     Text    requests per hour from one internet connection, default 40 (stops runaway scripts)
 //   ALLOWED_ORIGINS  Text    sites allowed to use it, comma-separated (default below)
 //   FREE_TIER        Text    leave unset while GEMINI_KEY is on Google's free tier (blocks the EU, UK and Switzerland,
@@ -17,8 +28,16 @@
 //   FDC_KEY          Secret  a free api.data.gov key from fdc.nal.usda.gov/api-key-signup, for everyone's USDA searches.
 //                            Without it the app falls back to USDA's shared DEMO_KEY (about 30 searches an hour).
 //   USDA_HOURLY_LIMIT Text   USDA searches per hour from one internet connection, default 120 (cached answers don't count)
+// Daily limits are kept in a KV namespace bound as USAGE (create one named, for example, "munchmark-usage"), so a
+// count doesn't reset when Cloudflare restarts the worker. Without USAGE the counts live in memory only.
 // And under Settings → Bindings → Add → KV namespace: variable name CODES, pointing at a namespace you create in
 // Storage & Databases → KV (for example "munchmark-codes"). The codes page keeps its codes there.
+//
+// Selling with Stripe: each plan's Payment Link sends the buyer back to
+// https://munchmarkai.app/?paid={CHECKOUT_SESSION_ID}. The app hands that session to /plus/claim here, which checks
+// with Stripe that it was paid and gives back the subscription's ID (sub_…). That ID is the member's key: the app
+// keeps it, sends it with each Gemini request, and the member can paste it on a new phone to restore their plan.
+// Each check asks Stripe whether the subscription is still active, so a cancelled plan stops on its own.
 //
 // Free codes: open https://<your worker address>/admin, sign in with ADMIN_KEY, and make one code per person.
 // Each code works with no daily limit until you switch it off on that page (it takes up to a minute or two to apply).
@@ -26,11 +45,22 @@
 // Before the first sale: turn billing on for the Google project, add a budget alert, and set FREE_TIER to no.
 // Plus promises the paid tier, where Google doesn't use requests to improve its products.
 
-const VERSION = 'v13';   // shown at the server's address, so you can tell which code Cloudflare is running
+const VERSION = 'v15';   // shown at the server's address, so you can tell which code Cloudflare is running
 const DEFAULT_ORIGINS = 'https://munchmarkai.app, https://www.munchmarkai.app';
-const MODELS = new Set(['gemini-2.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest']);
+// only the cheap Flash-Lite models: the full Flash model costs several times as much per photo
+const MODELS = new Set(['gemini-2.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest']);
 const MAX_BYTES = 8 * 1024 * 1024;
 const LS_VALIDATE = 'https://api.lemonsqueezy.com/v1/licenses/validate';
+const STRIPE = 'https://api.stripe.com/v1';
+const SUB_RE = /^sub_[A-Za-z0-9]{6,80}$/;                       // a Stripe subscription ID: the member's key
+const SESSION_RE = /^cs_(test|live)_[A-Za-z0-9]{6,200}$/;       // a Stripe Checkout Session ID from the thank-you link
+const LIVE_SUB = new Set(['active', 'trialing', 'past_due']);    // past_due: Stripe is still retrying the card
+const USES = new Set(['photo', 'text', 'pantry', 'menu', 'test']);
+const BIG = new Set(['pantry', 'menu']);   // big scans: a pantry or fridge photo, or a restaurant menu
+// what each plan may ask Gemini for. Lite: meal photos. Premium: adds typed foods, pantry and recipe lookups and
+// pantry or fridge photos. Pro: everything, menus too.
+const ALLOWED = {lite:new Set(['photo', 'test']), premium:new Set(['photo', 'text', 'pantry', 'test']), pro:USES};
+const TIER_NAME = {lite:'Munchmark Lite', premium:'Munchmark Premium', pro:'Munchmark Pro'};
 const GOOD_FOR = 6 * 3600e3, BAD_FOR = 10 * 60e3;   // how long a license check is remembered
 const CODE_FOR = 60e3;                               // how long a free code's on/off is remembered
 const hits = new Map();       // per-connection and per-license counts, best effort (each Cloudflare server keeps its own)
@@ -43,6 +73,11 @@ const day = () => new Date().toISOString().slice(0, 10);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;   // Lemon Squeezy license keys look like this, so codes can't
 const CODE_RE = /^[A-Z0-9][A-Z0-9-]{3,39}$/;
 
+// does a Gemini request carry a picture?
+export function hasImage(body){
+  const parts = ((body.contents || [])[0] || {}).parts || [];
+  return parts.some(p => p && (p.inline_data || p.inlineData));
+}
 function count(k){ const n = (hits.get(k) || 0) + 1; hits.set(k, n); if (hits.size > 20000) hits.clear(); return n; }
 
 /* ---------- USDA FoodData Central search, for every app user ---------- */
@@ -100,10 +135,11 @@ export async function checkLicense(key, env, fetcher = fetch){
   if (!key || key.length > 200) return {ok:false, why:'missing'};
   const c = licenses.get(key);
   if (c && Date.now() - c.t < (c.ok ? GOOD_FOR : BAD_FOR)) return c;
+  if (SUB_RE.test(key)) return stripeSub(key, env, fetcher, c);
   // the owner's free codes first, then Lemon Squeezy
   const code = key.toUpperCase(), rec = CODE_RE.test(code) ? await codeRecord(code, env) : null;
   if (rec) return rec.meta.on === false ? {ok:false, why:'code-off'}
-    : {ok:true, kind:'code', id:'code:' + code, code, rec, plan:rec.meta.name ? `Free code for ${rec.meta.name}` : 'Free code', expires:null, daily:0};
+    : {ok:true, kind:'code', tier:'pro', id:'code:' + code, code, rec, plan:rec.meta.name ? `Free code for ${rec.meta.name}` : 'Free code', expires:null, daily:0};
   if (!env.LS_STORE_ID) return {ok:false, why:'unsold'};
   let r, j = null;
   try {
@@ -115,10 +151,85 @@ export async function checkLicense(key, env, fetcher = fetch){
   const lk = (j && j.license_key) || {}, meta = (j && j.meta) || {}, products = list(env.LS_PRODUCT_IDS);
   const ok = !!(j && j.valid) && !['expired', 'disabled'].includes(lk.status) && String(meta.store_id) === String(env.LS_STORE_ID).trim()
     && (!products.length || products.includes(String(meta.product_id)));
-  const out = {ok, kind:'license', id:key, daily:0, plan:ok ? [meta.product_name, meta.variant_name].filter(x => x && x !== 'Default').join(' · ') || 'Munchmark Plus' : '',
+  const out = {ok, kind:'license', tier:'pro', id:key, daily:0, plan:ok ? [meta.product_name, meta.variant_name].filter(x => x && x !== 'Default').join(' · ') || 'Munchmark Plus' : '',
     expires:ok ? lk.expires_at || null : null, why:ok ? '' : lk.status === 'expired' ? 'expired' : 'invalid', t:Date.now()};
   licenses.set(key, out); if (licenses.size > 5000) licenses.clear();
   return out;
+}
+
+// which plan a Stripe price belongs to: 'lite', 'premium', 'pro' or ''
+export function tierOf(priceId, env){
+  priceId = String(priceId || '');
+  if (!priceId) return '';
+  if (list(env.PRO_PRICES).includes(priceId)) return 'pro';
+  if (list(env.PREMIUM_PRICES).includes(priceId)) return 'premium';
+  if (list(env.LITE_PRICES).includes(priceId)) return 'lite';
+  return '';
+}
+async function stripeGet(path, env, fetcher){
+  const r = await fetcher(`${STRIPE}/${path}`, {headers:{'Authorization':`Bearer ${String(env.STRIPE_KEY).trim()}`, 'Accept':'application/json'}});
+  let j = null; try { j = await r.json(); } catch {}
+  return {status:r.status, ok:r.ok, j};
+}
+// a Stripe subscription as a member's key: {ok, kind:'stripe', tier, plan, expires, why}
+async function stripeSub(key, env, fetcher, c){
+  if (!env.STRIPE_KEY) return {ok:false, why:'unsold'};
+  let r;
+  try { r = await stripeGet(`subscriptions/${encodeURIComponent(key)}`, env, fetcher); }
+  catch { return c && c.ok ? c : {ok:false, why:'down'}; }   // Stripe unreachable: keep a recent good answer
+  if (r.status >= 500 || r.status === 429) return c && c.ok ? c : {ok:false, why:'down'};
+  const sub = r.ok && r.j && r.j.object === 'subscription' ? r.j : null;
+  const item = sub && sub.items && sub.items.data && sub.items.data[0];
+  const price = (item && item.price) || {};
+  const tier = sub ? tierOf(price.id, env) : '';
+  const live = !!sub && LIVE_SUB.has(sub.status);
+  const ok = live && !!tier;
+  const end = Number((item && item.current_period_end) || (sub && sub.current_period_end) || 0);
+  const every = price.recurring && price.recurring.interval === 'year' ? 'yearly' : price.recurring && price.recurring.interval === 'month' ? 'monthly' : '';
+  const out = {ok, kind:'stripe', tier, id:key, daily:0, plan:ok ? [TIER_NAME[tier], every].filter(Boolean).join(' · ') : '',
+    expires:ok && end ? new Date(end * 1000).toISOString() : null, why:ok ? '' : sub && !live ? 'expired' : 'invalid', t:Date.now()};
+  licenses.set(key, out); if (licenses.size > 5000) licenses.clear();
+  return out;
+}
+// the thank-you link's Checkout Session → the member's key, once Stripe says it's paid
+async function claim(req, env, fetcher, ip, json, fail){
+  if (count(`claim:${ip}:${Math.floor(Date.now() / 3600e3)}`) > 20) return fail(429, 'rate', 'Too many tries from this connection. Try again in an hour.');
+  if (!env.STRIPE_KEY) return fail(402, 'plus', 'Munchmark plans aren’t on sale yet.');
+  let b = {}; try { b = await req.json(); } catch {}
+  const session = String(b.session || '').trim();
+  if (!SESSION_RE.test(session)) return fail(400, 'plus', 'That payment link looks wrong. Open it again from the email Stripe sent.');
+  let r;
+  try { r = await stripeGet(`checkout/sessions/${encodeURIComponent(session)}`, env, fetcher); }
+  catch { return fail(503, 'server', 'Couldn’t reach Stripe right now. Try again in a minute.'); }
+  if (r.status >= 500 || r.status === 429) return fail(503, 'server', 'Couldn’t reach Stripe right now. Try again in a minute.');
+  const s = r.ok && r.j && r.j.object === 'checkout.session' ? r.j : null;
+  if (!s) return fail(404, 'plus', 'Couldn’t find that payment.');
+  const subId = typeof s.subscription === 'string' ? s.subscription : s.subscription && s.subscription.id;
+  if (s.status !== 'complete' || s.mode !== 'subscription' || !subId) return fail(402, 'plus', 'That payment isn’t finished yet. If you were charged, wait a minute and open the link again.');
+  licenses.delete(subId);
+  const lic = await stripeSub(subId, env, fetcher, null);
+  if (!lic.ok) return fail(lic.why === 'down' ? 503 : 402, lic.why === 'down' ? 'server' : 'plus',
+    lic.why === 'down' ? 'Couldn’t reach Stripe right now. Try again in a minute.' : 'That payment didn’t start a Munchmark plan. Email munchmarksupport@gmail.com and we’ll sort it out.');
+  return json(200, {ok:true, license:subId, kind:lic.kind, tier:lic.tier, plan:lic.plan, expires:lic.expires, ...limits(lic, env)});
+}
+// how many Gemini answers a member gets a day: {daily, bigDaily}. 0 means no limit.
+export function limits(lic, env){
+  if (lic.kind === 'code') return {daily:0, bigDaily:0};
+  if (lic.tier === 'lite') return {daily:Number(env.LITE_DAILY) || 3, bigDaily:0};
+  if (lic.tier === 'premium') return {daily:Number(env.PREMIUM_DAILY) || 8, bigDaily:Number(env.PREMIUM_BIG_DAILY) || 1};
+  return {daily:Number(env.PRO_DAILY) || Number(env.DAILY_LIMIT) || 12, bigDaily:Number(env.PRO_BIG_DAILY) || 2};
+}
+// today's uses for one member, {n, big}: the larger of this server's own count and the one kept in USAGE
+async function usage(id, env){
+  const k = `use:${id}:${day()}`, mem = hits.get(k) || {n:0, big:0};
+  if (!env.USAGE) return mem;
+  try { const v = await env.USAGE.get(k, 'json'); if (v) return {n:Math.max(mem.n, v.n || 0), big:Math.max(mem.big, v.big || 0)}; } catch {}
+  return mem;
+}
+function addUse(id, big, now, env, ctx){
+  const k = `use:${id}:${day()}`, v = {n:now.n + 1, big:now.big + (big ? 1 : 0)};
+  hits.set(k, v); if (hits.size > 20000) hits.clear();
+  if (env.USAGE) { const p = env.USAGE.put(k, JSON.stringify(v), {expirationTtl:3 * 86400}).catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(p); }
 }
 
 // remember the day a code was last used (one write per code per day at most)
@@ -210,7 +321,7 @@ export default {
     const allowed = list(env.ALLOWED_ORIGINS || DEFAULT_ORIGINS).map(s => s.replace(/\/+$/, ''));
     const ok = allowed.includes(origin);
     const cors = {'Access-Control-Allow-Origin': ok ? origin : (allowed[0] || 'null'), 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, X-Munchmark-License', 'Access-Control-Max-Age': '86400', 'Vary': 'Origin'};
+      'Access-Control-Allow-Headers': 'Content-Type, X-Munchmark-License, X-Munchmark-Use', 'Access-Control-Max-Age': '86400', 'Vary': 'Origin'};
     const json = (code, body) => new Response(JSON.stringify(body), {status: code, headers: {...cors, 'Content-Type': 'application/json'}});
     const fail = (code, kind, message) => json(code, {error: {code, status: 'MACROLENS', macrolens: kind, message}});
 
@@ -220,18 +331,21 @@ export default {
     if (page === '/usda/search' && req.method === 'GET') return usda(req, env, ctx, ip, cors, fetcher);
     if (req.method !== 'POST') return fail(404, 'model', 'Not found.');
 
+    if (page === '/plus/claim') return claim(req, env, fetcher, ip, json, fail);
+
     if (count(`ip:${ip}:${Math.floor(Date.now() / 3600e3)}`) > (Number(env.HOURLY_LIMIT) || 40))
       return fail(429, 'rate', 'Lots of requests from this connection in the last hour. Try again later.');
 
     const lic = await checkLicense(req.headers.get('X-Munchmark-License'), env, fetcher);
     const why = {missing:'Gemini is part of Munchmark Plus. The free on-device recognizer still works.',
-      unsold:'Munchmark Plus isn’t on sale yet, so this license can’t be checked.', down:'Couldn’t check your Plus license right now. Try again in a minute.',
-      expired:'Your Munchmark Plus subscription has ended. Renew it to use Gemini again.', invalid:'That isn’t a valid Munchmark Plus license key or code.',
+      unsold:'Munchmark plans aren’t on sale yet, so this key can’t be checked.', down:'Couldn’t check your Plus license right now. Try again in a minute.',
+      expired:'Your Munchmark plan has ended. Renew it to use Gemini again.', invalid:'That isn’t a valid Munchmark key or code.',
       'code-off':'That code is switched off right now. The on-device recognizer still works.'};
     const refuse = () => fail(lic.why === 'down' ? 503 : 402, lic.why === 'down' ? 'server' : 'plus', why[lic.why] || why.invalid);
-    const daily = lic.kind === 'code' ? 0 : Number(env.DAILY_LIMIT) || 15;   // 0: no daily limit
-    if (path === '/plus/check') { if (!lic.ok) return refuse(); touch(lic, env, ctx); return json(200, {ok:true, kind:lic.kind, plan:lic.plan, expires:lic.expires, daily}); }
+    if (path === '/plus/check') { if (!lic.ok) return refuse(); touch(lic, env, ctx); return json(200, {ok:true, kind:lic.kind, tier:lic.tier, plan:lic.plan, expires:lic.expires, ...limits(lic, env)}); }
     if (!lic.ok) return refuse();
+    const {daily, bigDaily} = limits(lic, env);   // 0: no daily limit
+    const use = USES.has(req.headers.get('X-Munchmark-Use')) ? req.headers.get('X-Munchmark-Use') : 'text';
 
     if (!env.GEMINI_KEY) return fail(500, 'key', 'The Munchmark Plus server has no GEMINI_KEY secret yet.');
     const country = (req.cf && req.cf.country) || req.headers.get('CF-IPCountry') || '';
@@ -241,19 +355,38 @@ export default {
     if (!MODELS.has(m[1])) return fail(404, 'model', 'That model isn’t allowed on this server.');
     if (Number(req.headers.get('Content-Length') || 0) > MAX_BYTES) return fail(413, 'bad', 'That photo is too large.');
 
-    // fair use for paid licenses: only answers that worked count toward the day's limit
-    const used = `lic:${lic.id}:${day()}`;
-    if (daily && (hits.get(used) || 0) >= daily)
+    // read the request so Google Search can be taken out (it costs extra per answer) and Premium checked
+    let body;
+    try {
+      const text = await req.text();
+      if (text.length > MAX_BYTES) return fail(413, 'bad', 'That photo is too large.');
+      body = JSON.parse(text);
+    } catch { return fail(400, 'bad', 'That request didn’t make sense.'); }
+    if (!body || typeof body !== 'object') return fail(400, 'bad', 'That request didn’t make sense.');
+    delete body.tools; delete body.toolConfig; delete body.tool_config;
+    const photo = hasImage(body);
+    // each plan only reaches the Gemini features it includes (free codes and old licenses are Pro)
+    const canUse = ALLOWED[lic.tier] || ALLOWED.pro;
+    if (!canUse.has(use) || (lic.tier === 'lite' && use === 'photo' && !photo))
+      return fail(403, 'plan', lic.tier === 'lite'
+        ? 'Lite covers Gemini for meal photos. Typed foods and pantry come with Premium, menus with Pro, and the on-device tools still work.'
+        : 'Restaurant menus with Gemini come with Pro. The typical dishes and the on-device tools still work.');
+
+    // fair use: only answers that worked count toward the day's limits
+    const big = BIG.has(use), now = daily || bigDaily ? await usage(lic.id, env) : {n:0, big:0};
+    if (daily && now.n >= daily)
       return fail(429, 'rate', `You’ve used today’s ${daily} Gemini requests. More tomorrow; the on-device recognizer still works.`);
+    if (big && bigDaily && now.big >= bigDaily)
+      return fail(429, 'rate', `You’ve used today’s ${bigDaily === 1 ? 'big scan' : `${bigDaily} big scans`} (menus and pantry photos). More tomorrow; everything else still works.`);
 
     let r;
     try {
       r = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${m[1]}:generateContent`,
-        {method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY}, body: req.body});
+        {method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY}, body: JSON.stringify(body)});
     } catch {
       return fail(502, 'server', 'The Munchmark Plus server couldn’t reach Gemini.');
     }
-    if (r.ok) { if (daily) count(used); touch(lic, env, ctx); }
+    if (r.ok) { if (daily || bigDaily) addUse(lic.id, big, now, env, ctx); touch(lic, env, ctx); }
     const h = new Headers(cors);
     h.set('Content-Type', r.headers.get('Content-Type') || 'application/json');
     return new Response(r.body, {status: r.status, headers: h});
